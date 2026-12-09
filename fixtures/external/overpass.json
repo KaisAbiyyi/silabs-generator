@@ -1,0 +1,17 @@
+{
+  "_synthetic": "Hand-written fixture in Overpass JSON shape (out center tags) around (-7.757, 110.398). Live recording returned 502 twice on 2026-12-09; see outputs/silabs-probes/2026-12-09/README.md.",
+  "version": 0.6,
+  "generator": "synthetic",
+  "elements": [
+    { "type": "way", "id": 1, "center": { "lat": -7.75662, "lon": 110.39801 }, "tags": { "highway": "residential", "name": "Jalan Contoh Utara" } },
+    { "type": "way", "id": 2, "center": { "lat": -7.75790, "lon": 110.39920 }, "tags": { "highway": "secondary", "name": "Jalan Contoh Raya" } },
+    { "type": "way", "id": 3, "center": { "lat": -7.75710, "lon": 110.39790 }, "tags": { "building": "house" } },
+    { "type": "way", "id": 4, "center": { "lat": -7.75730, "lon": 110.39830 }, "tags": { "building": "yes" } },
+    { "type": "way", "id": 5, "center": { "lat": -7.75680, "lon": 110.39770 }, "tags": { "building": "house" } },
+    { "type": "node", "id": 6, "lat": -7.75700, "lon": 110.39900, "tags": { "amenity": "school", "name": "SD Contoh" } },
+    { "type": "node", "id": 7, "lat": -7.75800, "lon": 110.39760, "tags": { "amenity": "place_of_worship", "name": "Masjid Contoh" } },
+    { "type": "way", "id": 8, "center": { "lat": -7.75820, "lon": 110.39810 }, "tags": { "leisure": "park", "name": "Taman Contoh" } },
+    { "type": "way", "id": 9, "center": { "lat": -7.75600, "lon": 110.39700 }, "tags": { "waterway": "ditch" } },
+    { "type": "way", "id": 10, "center": { "lat": -7.75650, "lon": 110.39880 }, "tags": { "landuse": "residential" } }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "_synthetic": "Hand-written fixture in Nominatim reverse (jsonv2, zoom=8) shape; not a recorded response.",
+  "place_id": 0,
+  "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+  "name": "Sleman",
+  "display_name": "Sleman, Daerah Istimewa Yogyakarta, Indonesia",
+  "address": { "county": "Sleman", "state": "Daerah Istimewa Yogyakarta", "country": "Indonesia", "country_code": "id" }
+}
