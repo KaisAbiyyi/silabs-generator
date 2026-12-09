@@ -1,0 +1,172 @@
+import { spawn, spawnSync, type SpawnOptions } from 'node:child_process';
+import fs from 'node:fs';
+import { connect } from 'node:net';
+import path from 'node:path';
+import readyFixture from '../../../fixtures/agent/ready.json';
+import { LaunchError, safePath } from './launchScripts';
+import { briefRoot, C_DRIVE_MESSAGE, repoRoot, type RootOptions } from './paths';
+
+export interface AgentStatus {
+	claude: { ok: boolean; version: string | null; path: string | null };
+	login: 'ok' | 'no' | 'unknown';
+	stack: boolean;
+	linked: boolean;
+	ready: boolean;
+}
+
+export interface AgentDependencies {
+	run: (file: string, args: string[], options: { encoding: 'utf8'; timeout: number; shell?: boolean }) =>
+		{ status: number | null; stdout?: string | null };
+	tcp: (port: number, timeout: number) => Promise<boolean>;
+	readFile: (file: string) => string;
+	spawnConsole: (file: string, args: string[], options: SpawnOptions) => void | Promise<void>;
+}
+
+function tcp(port: number, timeout: number): Promise<boolean> {
+	return new Promise((resolve) => {
+		const socket = connect({ host: '127.0.0.1', port });
+		const done = (open: boolean) => { socket.destroy(); resolve(open); };
+		socket.setTimeout(timeout);
+		socket.once('connect', () => done(true));
+		socket.once('timeout', () => done(false));
+		socket.once('error', () => done(false));
+	});
+}
+
+const real: AgentDependencies = {
+	run: (file, args, options) => {
+		if (!options.shell) return spawnSync(file, args, options);
+		// cmd.exe requires explicit quotes around a batch file on a path with spaces.
+		try { return spawnSync('"' + safePath(file) + '"', args, options); }
+		catch (error) {
+			if (error instanceof LaunchError) return { status: null };
+			throw error;
+		}
+	},
+	tcp,
+	readFile: (file) => fs.readFileSync(file, 'utf8'),
+	spawnConsole: (file, args, options) => new Promise((resolve, reject) => {
+		const child = spawn(file, args, options);
+		child.once('error', reject);
+		child.once('spawn', resolve);
+		child.unref();
+	})
+};
+
+export function resolveAgentPaths(options: RootOptions = {}) {
+	const env = options.env ?? process.env;
+	const win = (options.platform ?? process.platform) === 'win32';
+	const paths = win ? path.win32 : path.posix;
+	const workspace = paths.dirname(paths.resolve(options.repoRoot ?? repoRoot()));
+	const strict = win && env.SIBAMBO_ALLOW_ANY_DRIVE !== '1';
+	const playground = paths.resolve(env.SILABS_PLAYGROUND ||
+		(strict ? 'D:\\projects\\sibambo\\playground' : paths.join(workspace, 'playground')));
+	const editorRoot = paths.resolve(env.SILABS_EDITOR_ROOT || paths.join(workspace, 'sibambo-editor'));
+	if (strict && [playground, editorRoot].some((folder) => /^c:/i.test(folder))) {
+		throw new Error(C_DRIVE_MESSAGE);
+	}
+	return { playground, editorRoot };
+}
+
+interface AgentOptions {
+	deps: AgentDependencies;
+	win: boolean;
+	playground: () => string;
+	briefRoot: () => string;
+	fixtureStatus?: () => AgentStatus;
+}
+
+export function createAgent({ deps, win, playground, briefRoot, fixtureStatus }: AgentOptions) {
+	const paths = win ? path.win32 : path.posix;
+	let cached: { until: number; result: Promise<AgentStatus> } | undefined;
+
+	function resolveClaude(): string | null {
+		const result = deps.run(win ? 'where.exe' : 'which', ['claude'], { encoding: 'utf8', timeout: 5000 });
+		const lines = result.status === 0 ? (result.stdout ?? '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean) : [];
+		return (win && lines.find((line) => /\.(exe|cmd)$/i.test(line))) || lines[0] || null;
+	}
+
+	function claudeVersion(file: string): string | null {
+		const result = claudeCommand(file, ['--version']);
+		return result.status === 0 ? (result.stdout ?? '').trim().split(/\r?\n/, 1)[0] : null;
+	}
+
+	function claudeLoggedIn(file: string): AgentStatus['login'] {
+		const result = claudeCommand(file, ['auth', 'status']);
+		return result.status === 0 ? 'ok' : 'no';
+	}
+
+	function claudeCommand(file: string, args: string[]) {
+		return deps.run(file, args, { encoding: 'utf8', timeout: 10000, shell: /\.cmd$/i.test(file) });
+	}
+
+	async function stackUp(): Promise<boolean> {
+		const ports = await Promise.all([deps.tcp(8765, 800), deps.tcp(5175, 800)]);
+		return ports.every(Boolean);
+	}
+
+	function mcpLinked(): boolean {
+		try {
+			const config = JSON.parse(deps.readFile(paths.join(playground(), '.mcp.json')));
+			const linked = config?.mcpServers?.sibambo?.env?.SIBAMBO_BRIEF_ROOT;
+			if (typeof linked !== 'string' || !linked) return false;
+			const normalize = (folder: string) => win ? paths.resolve(folder).toLowerCase() : paths.resolve(folder);
+			return normalize(linked) === normalize(briefRoot());
+		} catch {
+			return false;
+		}
+	}
+
+	async function probe(): Promise<AgentStatus> {
+		if (fixtureStatus) return fixtureStatus();
+		const stackCheck = stackUp();
+		const file = resolveClaude();
+		const version = file ? claudeVersion(file) : null;
+		const claude = { ok: version !== null, version, path: file };
+		const login = claude.ok && file ? claudeLoggedIn(file) : 'no';
+		const linked = mcpLinked();
+		const stack = await stackCheck;
+		return { claude, login, stack, linked, ready: claude.ok && login !== 'no' && stack && linked };
+	}
+
+	function status(fresh = false): Promise<AgentStatus> {
+		if (!fresh && cached && cached.until > Date.now()) return cached.result;
+		const entry = { until: Infinity, result: probe() };
+		cached = entry;
+		void entry.result.then(
+			() => { entry.until = Date.now() + 10_000; },
+			() => { if (cached === entry) cached = undefined; }
+		);
+		return entry.result;
+	}
+
+	return { status, spawnConsole: deps.spawnConsole };
+}
+
+const fake = process.env.SILABS_FAKE_AGENT === '1';
+const fixture = readyFixture as AgentStatus;
+const fakeFile = (name: string) => path.join(briefRoot(), '.launch', name);
+
+export const agent = createAgent({
+	deps: fake ? {
+		...real,
+		run: () => { throw new Error('CLI probe is disabled in fake agent mode'); },
+		tcp: async () => { throw new Error('TCP probe is disabled in fake agent mode'); },
+		spawnConsole: (file, args, options) => fs.writeFileSync(
+			fakeFile('fake-spawn.json'), JSON.stringify({ file, args, options }), 'utf8'
+		)
+	} : real,
+	win: process.platform === 'win32',
+	playground: () => resolveAgentPaths().playground,
+	briefRoot,
+	fixtureStatus: fake ? () => fs.existsSync(fakeFile('fake-status.json'))
+		? JSON.parse(real.readFile(fakeFile('fake-status.json'))) as AgentStatus
+		: fixture
+		: undefined
+});
+
+export const agentSupportsConsole = process.platform === 'win32' || fake;
+export const agentPaths = fake ? () => ({
+	playground: 'D:\\projects\\sibambo\\playground',
+	editorRoot: 'D:\\projects\\sibambo\\sibambo-editor'
+}) : resolveAgentPaths;
