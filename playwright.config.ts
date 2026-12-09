@@ -17,6 +17,7 @@ export default defineConfig({
 		env: {
 			SILABS_BRIEF_ROOT: briefRoot,
 			SILABS_OFFLINE_FIXTURES: '1',
+			SILABS_FAKE_AGENT: '1',
 			SIBAMBO_ALLOW_ANY_DRIVE: process.env.SIBAMBO_ALLOW_ANY_DRIVE ?? ''
 		}
 	}

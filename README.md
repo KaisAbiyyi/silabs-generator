@@ -2,7 +2,7 @@
 
 Aplikasi web lokal yang menanyakan cerita rumah impianmu dalam tiga tahap, lalu menyimpan jawabannya sebagai **brief** (file JSON) di komputer ini. Agent desain (Claude Code, Codex, Antigravity) membaca brief itu lewat tool MCP `read_brief` setelah kamu menekan **Mulai desain**.
 
-> **Batas yang jujur.** Ini prototype dengan **data contoh** (`dataClass: "dummy"`). Aplikasi ini **tidak memanggil model AI apa pun**. Peta memakai tile OpenStreetMap; pencarian lokasi, data sekitar, iklim, ketinggian, dan risiko diambil oleh server lokal (bukan browser). Batas lahan yang digambar **bukan batas kavling resmi**, dan angka risiko bersifat **indikatif, bukan kajian risiko resmi**.
+> **Batas yang jujur.** Ini prototype dengan **data contoh** (`dataClass: "dummy"`). Claude Code menjalankan desain di terminalnya sendiri setelah kamu menekan **Mulai desain**. Peta memakai tile OpenStreetMap; pencarian lokasi, data sekitar, iklim, ketinggian, dan risiko diambil oleh server lokal (bukan browser). Batas lahan yang digambar **bukan batas kavling resmi**, dan angka risiko bersifat **indikatif, bukan kajian risiko resmi**.
 
 ## 1. Menyalakan
 
@@ -16,12 +16,16 @@ bun run dev
 
 Buka `http://127.0.0.1:5176`.
 
-Untuk menyambungkan agent ke Editor Sibambo, jalankan launcher Editor di terminal lain (lihat `sibambo-editor/tooling/local-demo/README.md` §2a):
+Untuk memakai Execute di Windows, pasang [Claude Code](https://claude.com/claude-code) dan buka **Siapkan Claude Code dan Editor** di beranda. Jika perlu, tekan **Login** dan **Nyalakan Editor**, lalu **Periksa lagi**. Aplikasi memeriksa Claude Code, login, port relay dan Editor, serta kecocokan folder brief di konfigurasi MCP.
+
+Untuk menjalankan launcher secara manual, arahkan ke folder brief yang dipakai aplikasi (lihat juga `sibambo-editor/tooling/local-demo/README.md` §2a):
 
 ```powershell
 cd D:\projects\sibambo\sibambo-editor
-node tooling/local-demo/launch.mjs
+node tooling/local-demo/launch.mjs --brief-root "D:\projects\sibambo\outputs\silabs-briefs"
 ```
+
+Jika checkout berupa worktree atau repo tidak berdampingan, atur `SILABS_EDITOR_ROOT` dan `SILABS_PLAYGROUND` ke folder Editor dan playground yang dipakai launcher sebelum menjalankan SILABS.
 
 ## 2. Tiga tahap
 
@@ -29,9 +33,9 @@ node tooling/local-demo/launch.mjs
 2. **Di Mana Rumahmu?** — cari tempat (tekan **Enter**; tidak ada pencarian saat mengetik), taruh pin, gambar lahan atau isi ukuran, tandai sisi jalan, isi KDB/GSB (atau **Tidak tahu** → asumsi KDB 60 %, GSB depan 3 m). Tidak ada tombol GPS dan tidak ada citra satelit. Tahap ini bisa dilewati seluruhnya.
 3. **Ruang Apa Saja?** — daftar ruang usulan dengan ukuran S/M/L (*usulan*, boleh diubah), anggaran luas terhadap lahan, peringatan, dan hubungan antar-ruang.
 
-Lalu **Ringkasan**: tandai setiap butir *Benar / Perlu dibetulkan / Salah* (koreksi maks. 200 karakter), tekan **Mulai desain**. Aplikasi menampilkan kalimat untuk agent:
+Lalu **Ringkasan**. Tandai setiap butir *Benar / Perlu dibetulkan / Salah* (koreksi maks. 200 karakter), lalu tekan **Mulai desain**. Setelah brief aktif, Execute membuka Claude Code di terminal baru jika semua cek siap. Jika diarahkan ke **Siapkan**, selesaikan cek lalu tekan **Mulai desain sekarang**. Satu jendela = satu sesi agent.
 
-> Panggil read_brief() lalu desain rumah sesuai brief.
+Untuk Codex atau Antigravity, buka **Pakai agent lain (Codex / Antigravity)**, salin kalimatnya, lalu gunakan di agent yang sudah tersambung ke Sibambo. Pilihan ini juga tersedia jika pembukaan terminal otomatis tidak didukung.
 
 **Muat contoh** di beranda membuat brief baru dari salah satu dari lima persona (`demo-keluarga-muda`, `demo-multigenerasi`, `demo-pensiun`, `demo-usaha-rumah`, `demo-lewati-semua`). Jawabannya sudah terisi, tapi kamu tetap melewati setiap layar.
 
@@ -72,7 +76,7 @@ node node_modules/@playwright/test/cli.js test
 bun run check
 ```
 
-Playwright menjalankan server dengan `SILABS_OFFLINE_FIXTURES=1` (semua sumber luar dari `fixtures/external/`) dan tile tiruan, jadi tidak ada request ke internet. Brief tes ditulis ke `.e2e-briefs/`.
+Playwright menjalankan server dengan `SILABS_OFFLINE_FIXTURES=1` (semua sumber luar dari `fixtures/external/`) dan tile tiruan, jadi tidak ada request ke internet. Playwright memakai status tiruan dan merekam panggilan spawn tanpa membuka terminal atau Claude Code. Brief tes ditulis ke `.e2e-briefs/`.
 
 ## 7. User Test Card
 

@@ -6,7 +6,9 @@
 	import { jakartaIso } from '$lib/onboarding/meta';
 	import { api, briefIdFromUrl } from '$lib/client/draft.svelte';
 
-	const AGENT_LINE = 'Panggil read_brief() lalu desain rumah sesuai brief.';
+	import { AgentRequestError, getAgentStatus, launchAgent } from '$lib/client/agent';
+	import AgentFallback from '$lib/client/AgentFallback.svelte';
+	import AgentLaunched from '$lib/client/AgentLaunched.svelte';
 	const STAGES = [
 		{ n: 1, title: 'Cerita Rumahmu', back: (id: string) => `/tahap-1/A1?brief=${id}` },
 		{ n: 2, title: 'Di Mana Rumahmu?', back: (id: string) => `/tahap-2?brief=${id}` },
@@ -24,7 +26,7 @@
 	let busy = $state(false);
 	let error = $state('');
 	let activated = $state(false);
-	let copied = $state(false);
+	let launched = $state(false);
 
 	$effect(() => {
 		const id = briefId;
@@ -53,11 +55,21 @@
 			await api('PUT', `/api/brief/${briefId}/summary`, doc);
 			await api('POST', `/api/brief/${briefId}/activate`);
 			activated = true;
+			const token = page.data.agentToken;
+			const setup = '/siapkan?next=launch&brief=' + briefId;
+			const status = await getAgentStatus(token);
+			if (!status.ready) {
+				await goto(setup);
+				return;
+			}
+			try {
+				await launchAgent(token, briefId!);
+				launched = true;
+			} catch (e) {
+				if (e instanceof AgentRequestError && e.status === 412) await goto(setup);
+				else throw e;
+			}
 		} catch (e) { error = String(e); } finally { busy = false; }
-	}
-
-	async function copy() {
-		try { await navigator.clipboard.writeText(AGENT_LINE); copied = true; } catch { copied = false; }
 	}
 </script>
 
@@ -107,21 +119,14 @@
 
 	{#if error}<p class="text-sm text-[var(--color-error)]" role="alert">{error}</p>{/if}
 
-	{#if !activated}
+	{#if launched}<AgentLaunched />{/if}
+	{#if !launched}
 		<div class="flex justify-end border-t border-[#e6e6df] pt-4">
 			<button type="button" class="btn btn-primary" disabled={!loaded || busy} onclick={start}>Mulai desain</button>
 		</div>
-	{:else}
-		<div class="card space-y-3 p-5" data-testid="agent-panel">
-			<h2 class="text-lg font-semibold">Brief aktif. Sekarang buka agent desainmu.</h2>
-			<p class="text-sm">Ketik kalimat ini di Claude Code, Codex, atau Antigravity yang sudah tersambung ke Sibambo:</p>
-			<code class="block rounded-[12px] bg-[#f0f0ea] p-3" data-testid="agent-line">{AGENT_LINE}</code>
-			<div class="flex flex-wrap items-center gap-2">
-				<button type="button" class="btn btn-ghost" onclick={copy}>Salin kalimat</button>
-				{#if copied}<span class="text-sm text-[var(--color-accent)]" role="status">Tersalin.</span>{/if}
-				<a class="btn btn-ghost" href="/">Kembali ke beranda</a>
-			</div>
-			<p class="text-xs text-[#4b5058]">Brief: <code>{briefId}</code> · data contoh (dummy)</p>
-		</div>
+	{/if}
+	{#if activated}
+		<AgentFallback />
+		<a class="text-sm underline" href="/">Kembali ke beranda</a>
 	{/if}
 </section>
