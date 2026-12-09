@@ -20,7 +20,7 @@
 		try {
 			const r = await api<{ brief: { briefId: string }; persona: any }>('POST', '/api/brief', withPersona ? { persona } : {});
 			saveDraft({ briefId: r.brief.briefId, persona: r.persona, answers: {}, path: 'quick' });
-			await goto(`/tahap-1/A1?brief=${r.brief.briefId}`);
+			await goto(`/tahap-1/S0?brief=${r.brief.briefId}`);
 		} catch (e) { error = String(e); } finally { busy = false; }
 	}
 
@@ -34,7 +34,7 @@
 		if (b.parts.summary || b.parts.program) return `/ringkasan?brief=${b.briefId}`;
 		if (b.parts.site) return `/tahap-3?brief=${b.briefId}`;
 		if (b.parts.profile) return `/tahap-2?brief=${b.briefId}`;
-		return `/tahap-1/A1?brief=${b.briefId}`;
+		return `/tahap-1/S0?brief=${b.briefId}`;
 	}
 </script>
 

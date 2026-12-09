@@ -47,7 +47,7 @@ export function applyOverrides(rooms: RoomEntry[], overrides: Persona['program']
 	for (const [id, o] of Object.entries(overrides)) {
 		let r = out.find((x) => x.roomId === id);
 		if (!r) { r = makeRoom(id, o.size ?? 'S', 0, 'user'); out.push(r); }
-		const fresh = makeRoom(id, o.size ?? r.size, o.count ?? r.count, 'user');
+		const fresh = makeRoom(id, o.size ?? (r.size === 'custom' ? 'M' : r.size), o.count ?? r.count, 'user');
 		Object.assign(r, { size: fresh.size, areaM2: fresh.areaM2, count: fresh.count, source: 'user' });
 	}
 	return out.filter((r) => r.count > 0);
