@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "owner-story-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "briefId", "dataClass", "entries", "siteFacts", "provenance"],
+  "properties": {
+    "schemaVersion": { "const": "owner-story-v1" },
+    "briefId": { "type": "string", "pattern": "^b-\\d{8}-\\d{6}-[0-9a-f]{4}$" },
+    "dataClass": { "const": "dummy" },
+    "entries": {
+      "type": "array",
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["stage", "text"],
+        "properties": {
+          "stage": { "enum": ["profil", "lokasi", "program", "pesan"] },
+          "text": { "type": "string", "minLength": 1, "maxLength": 2000 }
+        }
+      }
+    },
+    "siteFacts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": { "enum": ["answered", "skipped"] },
+        "lotWidthM": { "type": "number", "minimum": 3, "maximum": 100, "multipleOf": 0.1 },
+        "lotDepthM": { "type": "number", "minimum": 3, "maximum": 100, "multipleOf": 0.1 },
+        "position": { "enum": ["tengah", "hook", "tusuk-sate", "ujung-gang"] },
+        "facing": { "$ref": "#/$defs/direction" },
+        "frontRoadWidthM": { "type": "number", "minimum": 0.5, "maximum": 30 },
+        "sideCondition": { "enum": ["jalan", "gang", "rumah-tetangga", "lahan-kosong"] },
+        "sideWidthM": { "type": "number", "minimum": 0.5, "maximum": 30 },
+        "noise": { "enum": ["rendah", "sedang", "tinggi"] },
+        "windFrom": { "$ref": "#/$defs/direction" },
+        "dayTempC": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["min", "max"],
+          "properties": {
+            "min": { "type": "number", "minimum": 15, "maximum": 45 },
+            "max": { "type": "number", "minimum": 15, "maximum": 45 }
+          }
+        },
+        "soilNote": { "type": "string", "maxLength": 300 }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["app", "version", "updatedAt"],
+      "properties": {
+        "app": { "const": "silabs-generator" },
+        "version": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      }
+    }
+  },
+  "$defs": {
+    "direction": {
+      "enum": ["utara", "timur-laut", "timur", "tenggara", "selatan", "barat-daya", "barat", "barat-laut"]
+    }
+  }
+}

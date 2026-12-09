@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "room-program-v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "programId", "dataClass", "floors", "circulationFactor", "rooms", "adjacency", "budget", "warnings", "hardConstraints", "provenance"],
+  "properties": {
+    "schemaVersion": { "const": "room-program-v2" },
+    "programId": { "type": "string" },
+    "dataClass": { "const": "dummy" },
+    "floors": { "enum": [1, 2] },
+    "circulationFactor": {
+      "type": "object", "additionalProperties": false, "required": ["value", "assumption"],
+      "properties": { "value": { "const": 0.2 }, "assumption": { "const": true } }
+    },
+    "rooms": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["roomId", "kind", "label", "size", "areaM2", "count", "indoor", "floor", "source", "atmosphere"],
+        "properties": {
+          "roomId": { "enum": ["kt-utama", "kt-lain", "kamar-art", "kamar-mandi", "wc-tamu", "ruang-tamu", "ruang-keluarga", "ruang-makan", "dapur", "dapur-kotor", "ruang-kerja", "ruang-ibadah", "ruang-cuci", "gudang", "ruang-usaha", "teras", "carport-motor", "carport-mobil", "tangga"] },
+          "kind": { "enum": ["living", "bedroom", "bath", "hall", "kitchen", "other"] },
+          "label": { "type": "string" },
+          "size": { "enum": ["S", "M", "L", "custom"] },
+          "areaM2": { "type": "number", "exclusiveMinimum": 0 },
+          "dimensionsM": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["widthM", "depthM"],
+            "properties": {
+              "widthM": { "type": "number", "minimum": 1.0, "maximum": 12.0, "multipleOf": 0.1 },
+              "depthM": { "type": "number", "minimum": 1.0, "maximum": 12.0, "multipleOf": 0.1 }
+            }
+          },
+          "count": { "type": "integer", "minimum": 1, "maximum": 6 },
+          "indoor": { "type": "boolean" },
+          "floor": { "enum": [1, null] },
+          "source": { "type": "string", "pattern": "^(user|suggested|signal:[A-Za-z]+)$" },
+          "atmosphere": { "type": "array", "uniqueItems": true, "items": { "enum": ["terang", "teduh", "terbuka", "tertutup", "tenang"] } },
+          "ensuite": { "type": "boolean" },
+          "assumption": { "type": "boolean" }
+        }
+      }
+    },
+    "adjacency": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["ruleId", "a", "b", "aLabel", "bLabel", "level", "trigger", "source", "confirmed"],
+        "properties": {
+          "ruleId": { "type": "string" }, "a": { "type": "string" }, "b": { "type": "string" },
+          "aLabel": { "type": "string" }, "bLabel": { "type": "string" },
+          "level": { "enum": ["must-adjacent", "prefer-near", "prefer-far"] },
+          "trigger": { "type": "string" }, "source": { "const": "rule" }, "confirmed": { "type": "boolean" }
+        }
+      }
+    },
+    "budget": {
+      "type": "object", "additionalProperties": false,
+      "required": ["status", "interiorM2", "circulationM2", "totalM2", "outdoorM2", "groundFootprintM2", "maxFloorAreaM2", "lotAreaM2", "overshootM2", "dependsOnAssumption"],
+      "properties": {
+        "status": { "enum": ["ok", "over", "unchecked"] },
+        "interiorM2": { "type": "number" }, "circulationM2": { "type": "number" }, "totalM2": { "type": "number" },
+        "outdoorM2": { "type": "number" }, "groundFootprintM2": { "type": "number" },
+        "maxFloorAreaM2": { "type": ["number", "null"] }, "lotAreaM2": { "type": ["number", "null"] }, "overshootM2": { "type": ["number", "null"] },
+        "dependsOnAssumption": { "type": "boolean" }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["code", "severity", "detail"],
+        "properties": {
+          "code": { "enum": ["BEDROOMS_OUTSIDE_SUGGESTION", "NO_BATHROOM", "AREA_BELOW_MINIMUM", "AREA_COMFORTABLE"] },
+          "severity": { "enum": ["warning", "info"] }, "detail": { "type": "string" }
+        }
+      }
+    },
+    "hardConstraints": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["code", "from"],
+        "properties": { "code": { "enum": ["GROUND_FLOOR_BEDROOM", "GROUND_FLOOR_BATH"] }, "from": { "type": "string" } }
+      }
+    },
+    "provenance": {
+      "type": "object", "additionalProperties": false, "required": ["app", "version", "completedAt"],
+      "properties": { "app": { "const": "silabs-generator" }, "version": { "type": "string" }, "completedAt": { "type": "string" } }
+    }
+  }
+}

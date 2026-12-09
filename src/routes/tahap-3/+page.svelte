@@ -7,10 +7,11 @@
 	import WhyAsk from '$lib/components/WhyAsk.svelte';
 	import {
 		CATALOGUE, MAX_ADJACENCY_CARDS, MAX_BATHS, bathsTotal, bedroomRange, buildProgram, canIncrement, computeBudget, def,
-		hardConstraintsFor, householdOf, makeRoom, overshootMessage, persons as personsOf, prefillRooms, shrinkSuggestions,
-		siteBudgetInput, suggestTwoFloors, triggeredRules, warningsFor, withStairs, type RoomEntry, type Size
+		hardConstraintsFor, householdOf, makeRoom, overshootMessage, persons as personsOf, prefillRooms, setDimensions, shrinkSuggestions,
+		siteBudgetInput, suggestTwoFloors, triggeredRules, warningsFor, withStairs, type RoomDimensions, type RoomEntry, type Size
 	} from '$lib/onboarding/program';
 	import { signalOf, type OccupantProfile } from '$lib/onboarding/signals';
+	import { STORY_HINTS, STORY_MAX, emptyStory, entryOf, upsertEntry, type OwnerStory } from '$lib/onboarding/story';
 	import { applyOverrides } from '$lib/onboarding/personas';
 	import { jakartaIso } from '$lib/onboarding/meta';
 	import { api, briefIdFromUrl, loadDraft } from '$lib/client/draft.svelte';
@@ -22,6 +23,8 @@
 	let floors = $state<1 | 2>(1);
 	let rooms = $state<RoomEntry[]>([]);
 	let confirmations = $state<Record<string, boolean>>({});
+	let existingStory = $state<OwnerStory | null>(null);
+	let programStory = $state('');
 	let saving = $state(false);
 	let error = $state('');
 
@@ -38,6 +41,8 @@
 			const r = await api<{ parts: Record<string, any> }>('GET', `/api/brief/${id}`);
 			profile = r.parts.profile;
 			site = r.parts.site;
+			existingStory = (r.parts.story as OwnerStory | null) ?? null;
+			programStory = entryOf(existingStory, 'program');
 			const saved = r.parts.program;
 			if (saved) {
 				floors = saved.floors;
@@ -79,6 +84,9 @@
 	function onsize(id: string, s: Size) {
 		update(id, { size: s, areaM2: def(id).sizes[s]! });
 	}
+	function ondims(id: string, d: RoomDimensions | null) {
+		rooms = rooms.map((r) => (r.roomId === id ? setDimensions(r, d) : r));
+	}
 	function onensuite(v: boolean) {
 		update('kt-utama', { ensuite: v });
 		const bath = rooms.find((x) => x.roomId === 'kamar-mandi')!;
@@ -92,6 +100,11 @@
 		try {
 			const doc = buildProgram(briefId, floors, $state.snapshot(counted) as RoomEntry[], profile, siteInput, $state.snapshot(confirmations), jakartaIso());
 			await api('PUT', `/api/brief/${briefId}/program`, doc);
+			if (programStory.trim() !== '' || entryOf(existingStory, 'program') !== '') {
+				const nextStory = upsertEntry(existingStory ?? emptyStory(briefId), 'program', programStory, jakartaIso());
+				await api('PUT', `/api/brief/${briefId}/story`, nextStory);
+				existingStory = nextStory;
+			}
 			await goto(`/ringkasan?brief=${briefId}`);
 		} catch (e) { error = `Gagal menyimpan: ${e}`; } finally { saving = false; }
 	}
@@ -144,10 +157,18 @@
 			{#each rooms as r (r.roomId)}
 				<RoomCard def={def(r.roomId)} entry={r} canInc={canIncrement(counted, r.roomId)}
 					oncount={(d) => oncount(r.roomId, d)} onsize={(s) => onsize(r.roomId, s)}
+					ondims={(d) => ondims(r.roomId, d)}
 					onatmo={(a) => (rooms = rooms.map((x) => (x.roomId === r.roomId ? { ...x, atmosphere: a } : x)))}
 					{onensuite} onindoor={(v) => update(r.roomId, { indoor: v })} />
 			{/each}
 		</div>
+
+		<label class="block space-y-1">
+			<span class="text-sm font-medium">Cerita tentang program ruang ({programStory.length}/{STORY_MAX})</span>
+			<textarea class="card w-full p-3" rows="4" maxlength={STORY_MAX} bind:value={programStory}
+				placeholder="Ceritakan hubungan antar ruang, alur keluarga, atau kebutuhan ruang khusus lainnya (opsional)"></textarea>
+			<span class="text-xs text-[#4b5058]">{STORY_HINTS.program}</span>
+		</label>
 
 		{#if warnings.length}
 			<ul class="space-y-2" aria-label="Peringatan">

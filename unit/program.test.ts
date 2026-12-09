@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import {
-	bathSuggestion, bedroomRange, computeBudget, makeRoom, MAX_ADJACENCY_CARDS, prefillRooms, shrinkSuggestions,
-	triggeredRules, canIncrement, buildProgram, type RoomEntry, type SiteBudgetInput
+	bathSuggestion, bedroomRange, computeBudget, makeRoom, MAX_ADJACENCY_CARDS, prefillRooms, setDimensions,
+	shrinkSuggestions, triggeredRules, canIncrement, buildProgram, type RoomEntry, type SiteBudgetInput
 } from '../src/lib/onboarding/program';
+import { validate } from '../src/lib/schemas/validate';
 import { buildProfile } from '../src/lib/onboarding/signals';
 import type { Answers } from '../src/lib/onboarding/questions';
 
@@ -104,5 +105,43 @@ describe('U12 adjacency', () => {
 		const doc = buildProgram('b-20261209-101010-abcd', 1, rooms, p, site(200, 120), { 'dapur-makan': false }, '2026-12-09T10:00:00+07:00');
 		expect(doc.adjacency.length).toBe(all.length);
 		expect(doc.adjacency.find((a) => a.ruleId === 'dapur-makan')!.confirmed).toBe(false);
+	});
+});
+
+describe('T3 room-program-v2 and setDimensions', () => {
+	test('setDimensions(4, 4.5) sets area 18, size custom, source user, without mutating input', () => {
+		const orig = makeRoom('ruang-keluarga', 'M', 1, 'suggested');
+		const next = setDimensions(orig, { widthM: 4, depthM: 4.5 });
+		expect(orig.size).toBe('M');
+		expect(orig.dimensionsM).toBeUndefined();
+		expect(next.size).toBe('custom');
+		expect(next.areaM2).toBe(18);
+		expect(next.dimensionsM).toEqual({ widthM: 4, depthM: 4.5 });
+		expect(next.source).toBe('user');
+	});
+
+	test('setDimensions(null) restores catalogue size and removes dimensionsM', () => {
+		const custom = setDimensions(makeRoom('ruang-keluarga', 'L', 1, 'suggested'), { widthM: 4, depthM: 4.5 });
+		const restored = setDimensions(custom, null);
+		expect(restored.size).toBe('M');
+		expect(restored.areaM2).toBe(12);
+		expect(restored.source).toBe('user');
+		expect('dimensionsM' in restored).toBe(false);
+
+		const wcCustom = setDimensions(makeRoom('wc-tamu', 'S', 1, 'suggested'), { widthM: 1.5, depthM: 1.5 });
+		const wcRestored = setDimensions(wcCustom, null);
+		expect(wcRestored.size).toBe('S');
+		expect(wcRestored.areaM2).toBe(1.5);
+		expect('dimensionsM' in wcRestored).toBe(false);
+	});
+
+	test('buildProgram emits room-program-v2 and shrinkSuggestions skips custom rooms', () => {
+		const custom = setDimensions(makeRoom('ruang-keluarga', 'L', 1, 'user'), { widthM: 5, depthM: 5 });
+		const std = makeRoom('gudang', 'L', 1, 'user');
+		const doc = buildProgram('b-20261209-101010-abcd', 1, [custom, std], null, site(200, 120), {}, '2026-12-09T10:00:00+07:00');
+		expect(doc.schemaVersion).toBe('room-program-v2');
+		expect(validate('room-program-v2', doc).ok).toBe(true);
+		const sug = shrinkSuggestions([custom, std], undefined);
+		expect(sug.every((s) => s.roomId !== 'ruang-keluarga')).toBe(true);
 	});
 });

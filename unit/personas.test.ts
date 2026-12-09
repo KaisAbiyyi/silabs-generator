@@ -16,7 +16,7 @@ describe('U19 personas', () => {
 			const docs = personaDocuments(p, 'b-20261209-100000-abcd', AT);
 			for (const [schema, doc] of [
 				['occupant-profile-v1', docs.profile], ['site-context-v1', docs.site],
-				['room-program-v1', docs.program], ['brief-summary-v1', docs.summary]
+				['room-program-v2', docs.program], ['brief-summary-v1', docs.summary]
 			] as const) {
 				const v = validate(schema, doc);
 				expect(v.ok, `${id} ${schema}: ${JSON.stringify(v)}`).toBe(true);
