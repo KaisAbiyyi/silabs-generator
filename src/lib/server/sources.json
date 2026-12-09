@@ -4,5 +4,5 @@
   "openMeteoArchive": true,
   "inariskLayers": [],
   "probedAt": "2026-12-09",
-  "note": "WP4 probes run once on 2026-12-09 from the owner's network. P1 ThinkHazard pass (Sleman code 17985, report = 11 hazard objects with hazardlevel). P2 InaRISK fail (TCP connect timeout on :6443 for pjson and identify) -> R2 disabled. P3 Open-Meteo archive pass (365 daily values). Raw responses: D:\projects\sibambo\outputs\silabs-probes\2026-12-09\\"
+  "note": "WP4 probes run once on 2026-12-09 from the owner's network. P1 ThinkHazard pass (Sleman code 17985, report = 11 hazard objects with hazardlevel). P2 InaRISK fail (TCP connect timeout on :6443 for pjson and identify) -> R2 disabled. P3 Open-Meteo archive pass (365 daily values). Raw responses: D:/projects/sibambo/outputs/silabs-probes/2026-12-09/"
 }

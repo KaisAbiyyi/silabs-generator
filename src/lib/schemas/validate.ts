@@ -1,12 +1,12 @@
 // AJV (draft 2020-12), every schema compiled once; allErrors:false.
-import Ajv2020 from 'ajv/dist/2020';
+import Ajv2020 from 'ajv/dist/2020.js';
 import type { ErrorObject, ValidateFunction } from 'ajv';
-import brief from './brief-v1.schema.json';
-import active from './brief-active-v1.schema.json';
-import profile from './occupant-profile-v1.schema.json';
-import site from './site-context-v1.schema.json';
-import program from './room-program-v1.schema.json';
-import summary from './brief-summary-v1.schema.json';
+import brief from './brief-v1.schema.json' with { type: 'json' };
+import active from './brief-active-v1.schema.json' with { type: 'json' };
+import profile from './occupant-profile-v1.schema.json' with { type: 'json' };
+import site from './site-context-v1.schema.json' with { type: 'json' };
+import program from './room-program-v1.schema.json' with { type: 'json' };
+import summary from './brief-summary-v1.schema.json' with { type: 'json' };
 
 export type SchemaId = 'brief-v1' | 'brief-active-v1' | 'occupant-profile-v1' | 'site-context-v1' | 'room-program-v1' | 'brief-summary-v1';
 

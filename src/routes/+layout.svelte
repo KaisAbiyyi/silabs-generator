@@ -1,6 +1,9 @@
 <script lang="ts">
 	import '../app.css';
+	import { onMount } from 'svelte';
 	let { children } = $props();
+	// Marker for automated tests: set once the client has hydrated.
+	onMount(() => { document.documentElement.dataset.hydrated = '1'; });
 </script>
 
 <div class="min-h-screen">
