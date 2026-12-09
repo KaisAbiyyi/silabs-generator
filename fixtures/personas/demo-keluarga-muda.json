@@ -1,0 +1,30 @@
+{
+  "id": "demo-keluarga-muda",
+  "label": "Keluarga muda",
+  "description": "2 dewasa, 1 balita, 1 anak sekolah, satu orang WFH tiap hari, sering masak, jarang tamu formal. Lahan 8×15 m hadap utara, KDB diketahui.",
+  "dataClass": "dummy",
+  "profile": {
+    "path": "quick",
+    "answers": {
+      "A1": { "status": "answered", "value": "rumah-pertama-keluarga" },
+      "A2": { "status": "answered", "value": ["hangat", "terang", "hijau"] },
+      "B1": { "status": "answered", "value": { "adults": 2, "toddlers": 1, "schoolAge": 1, "teens": 0, "elderly": 0, "liveInHelper": 0, "pets": false } },
+      "B2": { "status": "answered", "value": ["tambah-anak"] },
+      "C1": { "status": "answered", "value": "wfh-setiap-hari" },
+      "C2": { "status": "answered", "value": "masak-besar" },
+      "C4": { "status": "answered", "value": "ruang-keluarga-tv" },
+      "D1": { "status": "answered", "value": { "tamu-formal": "jarang", "kerabat-menginap": "jarang", "kumpul-besar": "jarang" } },
+      "D2": { "status": "answered", "value": 2 },
+      "E1": { "status": "answered", "value": { "pair1": "terang-lapang" } },
+      "F1": { "status": "answered", "value": ["area-jemur", "parkir-motor"] },
+      "F2": { "status": "answered", "value": { "kamar-tidur-luas": 2, "ruang-keluarga-luas": 3, "dapur-nyaman": 3, "taman-hijau": 1, "parkir": 0, "ruang-kerja": 1 } }
+    }
+  },
+  "site": {
+    "point": { "lat": -7.757, "lon": 110.398 },
+    "lot": { "source": "dimensions", "widthM": 8, "depthM": 15, "rotationDeg": 0 },
+    "frontEdges": [0],
+    "rules": { "kdbPercent": 70, "klb": 1.4, "gsbFrontM": 3, "gsbSideM": null, "gsbRearM": null, "maxFloors": 2 }
+  },
+  "program": { "floors": 1, "overrides": {} }
+}

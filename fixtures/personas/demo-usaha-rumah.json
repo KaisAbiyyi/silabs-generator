@@ -1,0 +1,30 @@
+{
+  "id": "demo-usaha-rumah",
+  "label": "Usaha di rumah",
+  "description": "1 dewasa lajang, usaha toko di rumah, jarang masak. Lahan 6×12 m hadap jalan besar.",
+  "dataClass": "dummy",
+  "profile": {
+    "path": "quick",
+    "answers": {
+      "A1": { "status": "answered", "value": "rumah-pertama-keluarga" },
+      "A2": { "status": "answered", "value": ["rapi", "privat"] },
+      "B1": { "status": "answered", "value": { "adults": 1, "toddlers": 0, "schoolAge": 0, "teens": 0, "elderly": 0, "liveInHelper": 0, "pets": false } },
+      "B2": { "status": "answered", "value": ["buka-usaha-di-rumah"] },
+      "C1": { "status": "answered", "value": "ada-yang-di-rumah" },
+      "C2": { "status": "answered", "value": "jarang-beli" },
+      "C4": { "status": "answered", "value": "masing-masing-di-kamar" },
+      "D1": { "status": "answered", "value": { "tamu-formal": "tiap-minggu", "kerabat-menginap": "jarang", "kumpul-besar": "jarang" } },
+      "D2": { "status": "answered", "value": 1 },
+      "E1": { "status": "answered", "value": { "pair1": "teduh-akrab" } },
+      "F1": { "status": "answered", "value": ["ruang-usaha-toko", "parkir-motor"] },
+      "F2": { "status": "answered", "value": { "kamar-tidur-luas": 2, "ruang-keluarga-luas": 0, "dapur-nyaman": 0, "taman-hijau": 0, "parkir": 4, "ruang-kerja": 4 } }
+    }
+  },
+  "site": {
+    "point": { "lat": -6.99, "lon": 110.423 },
+    "lot": { "source": "dimensions", "widthM": 6, "depthM": 12, "rotationDeg": 90 },
+    "frontEdges": [0],
+    "rules": { "kdbPercent": 80, "klb": null, "gsbFrontM": 2, "gsbSideM": null, "gsbRearM": null, "maxFloors": null }
+  },
+  "program": { "floors": 2, "overrides": {} }
+}

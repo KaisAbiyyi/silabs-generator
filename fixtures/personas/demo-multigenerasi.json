@@ -1,0 +1,37 @@
+{
+  "id": "demo-multigenerasi",
+  "label": "Multigenerasi",
+  "description": "2 dewasa, 2 remaja, 1 lansia butuh akses tanpa undakan, sering kumpul keluarga besar. Lahan tidak beraturan 5 titik, hook (2 sisi jalan).",
+  "dataClass": "dummy",
+  "profile": {
+    "path": "full",
+    "answers": {
+      "A1": { "status": "answered", "value": "pindah-ke-rumah-lebih-besar" },
+      "A2": { "status": "answered", "value": ["hangat", "lapang", "ramai"] },
+      "B1": { "status": "answered", "value": { "adults": 2, "toddlers": 0, "schoolAge": 0, "teens": 2, "elderly": 1, "liveInHelper": 0, "pets": false } },
+      "B2": { "status": "answered", "value": ["anak-mulai-mandiri"] },
+      "B3": { "status": "answered", "value": "ya" },
+      "C1": { "status": "answered", "value": "ada-yang-di-rumah" },
+      "C2": { "status": "answered", "value": "masak-sederhana" },
+      "C3": { "status": "answered", "value": "meja-makan" },
+      "C4": { "status": "answered", "value": "dapur-dan-meja-makan" },
+      "D1": { "status": "answered", "value": { "tamu-formal": "sebulan-sekali", "kerabat-menginap": "jarang", "kumpul-besar": "sebulan-sekali" } },
+      "D2": { "status": "answered", "value": 1 },
+      "D3": { "status": "answered", "value": 2 },
+      "D4": { "status": "answered", "value": ["tidur-siang"] },
+      "E1": { "status": "answered", "value": { "pair1": "terang-lapang", "pair2": "banyak-bukaan-ke-taman", "pair3": "plafon-tinggi" } },
+      "E2": { "status": "answered", "value": 2 },
+      "E3": { "status": "answered", "value": "taman-tanaman" },
+      "F1": { "status": "answered", "value": ["ruang-ibadah", "parkir-mobil"] },
+      "F2": { "status": "answered", "value": { "kamar-tidur-luas": 3, "ruang-keluarga-luas": 4, "dapur-nyaman": 1, "taman-hijau": 1, "parkir": 1, "ruang-kerja": 0 } },
+      "F3": { "status": "answered", "value": "Rumah lama sempit saat Lebaran, ingin ruang bersama yang bisa dibuka." }
+    }
+  },
+  "site": {
+    "point": { "lat": -6.903, "lon": 107.64 },
+    "lot": { "source": "drawn", "localPolygonM": [[9, 8], [-8, 8], [-8, -9], [5, -9], [9, -4]] },
+    "frontEdges": [0, 1],
+    "rules": { "kdbPercent": 60, "klb": null, "gsbFrontM": 3, "gsbSideM": 1, "gsbRearM": null, "maxFloors": 2 }
+  },
+  "program": { "floors": 2, "overrides": {} }
+}

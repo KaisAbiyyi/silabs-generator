@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "site-context-v1",
+  "oneOf": [
+    {
+      "type": "object", "additionalProperties": false,
+      "required": ["schemaVersion", "siteId", "dataClass", "status"],
+      "properties": {
+        "schemaVersion": { "const": "site-context-v1" }, "siteId": { "type": "string" },
+        "dataClass": { "const": "dummy" }, "status": { "const": "skipped" }
+      }
+    },
+    {
+      "type": "object", "additionalProperties": false,
+      "required": ["schemaVersion", "siteId", "dataClass", "status", "consent", "point", "lot", "rules", "derived", "surroundings", "climate", "elevation", "risk", "snapshot", "attributions", "provenance"],
+      "properties": {
+        "schemaVersion": { "const": "site-context-v1" },
+        "siteId": { "type": "string" },
+        "dataClass": { "const": "dummy" },
+        "status": { "const": "answered" },
+        "consent": { "type": "object", "additionalProperties": false, "required": ["location"], "properties": { "location": { "const": true } } },
+        "point": {
+          "type": "object", "additionalProperties": false, "required": ["lat", "lon", "source"],
+          "properties": { "lat": { "type": "number", "minimum": -90, "maximum": 90 }, "lon": { "type": "number", "minimum": -180, "maximum": 180 }, "source": { "const": "user-pin" } }
+        },
+        "lot": {
+          "type": "object", "additionalProperties": false,
+          "required": ["status", "source", "assumption", "officialBoundary", "polygonLonLat", "localPolygonM", "edgeLengthsM", "frontEdges"],
+          "properties": {
+            "status": { "const": "answered" },
+            "source": { "enum": ["drawn", "dimensions", "preset"] },
+            "assumption": { "type": "boolean" },
+            "officialBoundary": { "const": false },
+            "polygonLonLat": { "type": "array", "minItems": 3, "maxItems": 12, "items": { "$ref": "#/$defs/pair" } },
+            "localPolygonM": { "type": "array", "minItems": 3, "maxItems": 12, "items": { "$ref": "#/$defs/pair" } },
+            "edgeLengthsM": { "type": "array", "items": { "type": "number", "minimum": 0 } },
+            "dimensions": {
+              "type": "object", "additionalProperties": false, "required": ["widthM", "depthM", "rotationDeg"],
+              "properties": { "widthM": { "type": "number", "minimum": 3, "maximum": 100 }, "depthM": { "type": "number", "minimum": 3, "maximum": 100 }, "rotationDeg": { "type": "number", "minimum": 0, "exclusiveMaximum": 360 } }
+            },
+            "presetId": { "enum": ["6x12", "8x15", "10x20"] },
+            "frontEdges": {
+              "oneOf": [
+                { "type": "object", "additionalProperties": false, "required": ["status"], "properties": { "status": { "const": "unknown" } } },
+                {
+                  "type": "object", "additionalProperties": false, "required": ["status", "edges", "source", "interpretation"],
+                  "properties": {
+                    "status": { "const": "answered" },
+                    "edges": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "integer", "minimum": 0, "maximum": 11 } },
+                    "source": { "enum": ["user", "preset", "osm-nearest-road"] },
+                    "interpretation": { "type": "boolean" },
+                    "assumption": { "type": "boolean" }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "rules": {
+          "type": "object", "additionalProperties": false,
+          "required": ["kdbPercent", "klb", "gsbFrontM", "gsbSideM", "gsbRearM", "maxFloors"],
+          "properties": {
+            "kdbPercent": { "$ref": "#/$defs/rule", "properties": { "value": { "minimum": 10, "maximum": 100 } } },
+            "klb": { "$ref": "#/$defs/rule", "properties": { "value": { "minimum": 0.1, "maximum": 10 } } },
+            "gsbFrontM": { "$ref": "#/$defs/rule", "properties": { "value": { "minimum": 0, "maximum": 20 } } },
+            "gsbSideM": { "$ref": "#/$defs/rule", "properties": { "value": { "minimum": 0, "maximum": 20 } } },
+            "gsbRearM": { "$ref": "#/$defs/rule", "properties": { "value": { "minimum": 0, "maximum": 20 } } },
+            "maxFloors": { "$ref": "#/$defs/rule", "properties": { "value": { "type": "integer", "minimum": 1, "maximum": 4 } } }
+          }
+        },
+        "derived": {
+          "type": "object", "additionalProperties": false,
+          "required": ["areaM2", "areaWarning", "facing", "maxFootprintM2", "buildablePolygonM", "hottestEdge", "sun"],
+          "properties": {
+            "areaM2": { "$ref": "#/$defs/derivedNumber" },
+            "areaWarning": { "type": "boolean" },
+            "facing": {
+              "oneOf": [
+                { "type": "object", "additionalProperties": false, "required": ["status"], "properties": { "status": { "const": "unknown" } } },
+                {
+                  "type": "object", "additionalProperties": false, "required": ["status", "azimuthDeg", "label", "interpretation"],
+                  "properties": {
+                    "status": { "const": "answered" }, "azimuthDeg": { "type": "number", "minimum": 0, "exclusiveMaximum": 360 },
+                    "label": { "enum": ["utara", "timur laut", "timur", "tenggara", "selatan", "barat daya", "barat", "barat laut"] },
+                    "interpretation": { "type": "boolean" }, "dependsOnAssumption": { "type": "boolean" }
+                  }
+                }
+              ]
+            },
+            "maxFootprintM2": { "$ref": "#/$defs/derivedNumber" },
+            "buildablePolygonM": {
+              "type": "object", "additionalProperties": false, "required": ["value", "areaM2", "dependsOnAssumption", "note"],
+              "properties": { "value": { "type": "array", "items": { "$ref": "#/$defs/pair" } }, "areaM2": { "type": "number", "minimum": 0 }, "dependsOnAssumption": { "type": "boolean" }, "note": { "type": "string" } }
+            },
+            "hottestEdge": { "type": "integer", "minimum": 0 },
+            "sun": {
+              "type": "array", "items": {
+                "type": "object", "additionalProperties": false, "required": ["date", "time", "azimuthDeg", "altitudeDeg"],
+                "properties": { "date": { "type": "string" }, "time": { "type": "string" }, "azimuthDeg": { "type": "number", "minimum": 0, "maximum": 360 }, "altitudeDeg": { "type": "number" } }
+              }
+            }
+          }
+        },
+        "surroundings": {
+          "type": "object", "additionalProperties": false, "required": ["status", "source", "radiusM"],
+          "properties": {
+            "status": { "enum": ["answered", "failed", "not-fetched"] },
+            "source": { "const": "osm-overpass" },
+            "radiusM": { "const": 150 },
+            "fetchedAt": { "type": "string" },
+            "roads": {
+              "type": "array", "items": {
+                "type": "object", "additionalProperties": false, "required": ["name", "class", "side", "distanceM", "bearingDeg"],
+                "properties": { "name": { "type": "string" }, "class": { "type": "string" }, "side": { "type": "string" }, "distanceM": { "type": "number" }, "bearingDeg": { "type": "number" } }
+              }
+            },
+            "noiseSources": { "$ref": "#/$defs/featureList" },
+            "green": { "$ref": "#/$defs/featureList" },
+            "water": { "$ref": "#/$defs/featureList" },
+            "landuse": { "type": "array", "items": { "type": "string" } },
+            "buildingsCount": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "climate": {
+          "type": "object", "additionalProperties": false, "required": ["status", "source"],
+          "properties": {
+            "status": { "enum": ["answered", "failed", "not-fetched"] }, "source": { "const": "open-meteo" },
+            "meanTempC": { "type": "number" }, "annualRainMm": { "type": "number" }, "period": { "type": "string" }, "fetchedAt": { "type": "string" }
+          }
+        },
+        "elevation": {
+          "type": "object", "additionalProperties": false, "required": ["status", "source", "precision"],
+          "properties": {
+            "status": { "enum": ["answered", "failed", "not-fetched"] }, "source": { "const": "open-meteo-cop-dem-90m" },
+            "meters": { "type": "number" }, "precision": { "const": "kasar" }, "fetchedAt": { "type": "string" }
+          }
+        },
+        "risk": {
+          "type": "object", "additionalProperties": false, "required": ["label", "regional", "point", "link"],
+          "properties": {
+            "label": { "const": "indikatif, bukan kajian risiko resmi" },
+            "regional": {
+              "type": "object", "additionalProperties": false, "required": ["status", "source"],
+              "properties": {
+                "status": { "enum": ["answered", "ambiguous", "failed", "not-fetched"] }, "source": { "const": "thinkhazard" },
+                "adminName": { "type": "string" }, "levels": { "type": "object", "additionalProperties": { "type": "string" } }, "fetchedAt": { "type": "string" }
+              }
+            },
+            "point": {
+              "type": "object", "additionalProperties": false, "required": ["status", "source"],
+              "properties": {
+                "status": { "enum": ["answered", "failed", "not-fetched"] }, "source": { "const": "inarisk" },
+                "layers": { "type": "object", "additionalProperties": { "type": "number" } }, "note": { "type": "string" }, "fetchedAt": { "type": "string" }
+              }
+            },
+            "link": { "const": "https://inarisk.bnpb.go.id" }
+          }
+        },
+        "snapshot": {
+          "type": "object", "additionalProperties": false, "required": ["status"],
+          "properties": {
+            "status": { "enum": ["answered", "failed", "not-fetched"] }, "path": { "const": "site-snapshot.png" },
+            "widthPx": { "type": "integer" }, "heightPx": { "type": "integer" }, "northUp": { "const": true }, "scaleBar": { "const": true }
+          }
+        },
+        "attributions": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "provenance": {
+          "type": "object", "additionalProperties": false, "required": ["app", "version", "completedAt"],
+          "properties": { "app": { "const": "silabs-generator" }, "version": { "type": "string" }, "completedAt": { "type": "string" } }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "pair": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number" } },
+    "rule": {
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["status", "value"], "properties": { "status": { "const": "answered" }, "value": { "type": "number" } } },
+        { "type": "object", "additionalProperties": false, "required": ["status"], "properties": { "status": { "const": "unknown" }, "assumedValue": { "type": "number" }, "assumption": { "const": true } } }
+      ]
+    },
+    "derivedNumber": {
+      "type": "object", "additionalProperties": false, "required": ["value", "dependsOnAssumption"],
+      "properties": { "value": { "type": "number", "minimum": 0 }, "dependsOnAssumption": { "type": "boolean" } }
+    },
+    "featureList": {
+      "type": "array", "items": {
+        "type": "object", "additionalProperties": false, "required": ["kind", "name", "distanceM", "direction"],
+        "properties": { "kind": { "type": "string" }, "name": { "type": "string" }, "distanceM": { "type": "number" }, "direction": { "type": "string" } }
+      }
+    }
+  }
+}

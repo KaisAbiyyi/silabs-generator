@@ -1,0 +1,37 @@
+{
+  "id": "demo-pensiun",
+  "label": "Pensiun",
+  "description": "2 lansia, kerabat sering menginap, suka taman dan angin alami. Lahan 10×20 m hadap barat.",
+  "dataClass": "dummy",
+  "profile": {
+    "path": "full",
+    "answers": {
+      "A1": { "status": "answered", "value": "rumah-masa-pensiun" },
+      "A2": { "status": "answered", "value": ["tenang", "hijau", "sejuk"] },
+      "B1": { "status": "answered", "value": { "adults": 0, "toddlers": 0, "schoolAge": 0, "teens": 0, "elderly": 2, "liveInHelper": 0, "pets": true } },
+      "B2": { "status": "answered", "value": ["tidak-ada-perubahan"] },
+      "B3": { "status": "answered", "value": "tidak" },
+      "C1": { "status": "answered", "value": "ada-yang-di-rumah" },
+      "C2": { "status": "answered", "value": "masak-sederhana" },
+      "C3": { "status": "answered", "value": "meja-makan" },
+      "C4": { "status": "answered", "value": "teras-atau-taman" },
+      "D1": { "status": "answered", "value": { "tamu-formal": "jarang", "kerabat-menginap": "sebulan-sekali", "kumpul-besar": "jarang" } },
+      "D2": { "status": "answered", "value": 4 },
+      "D3": { "status": "answered", "value": 2 },
+      "D4": { "status": "answered", "value": ["tidur-siang"] },
+      "E1": { "status": "answered", "value": { "pair1": "teduh-akrab", "pair2": "banyak-bukaan-ke-taman", "pair3": "plafon-tinggi" } },
+      "E2": { "status": "answered", "value": 1 },
+      "E3": { "status": "answered", "value": "taman-tanaman" },
+      "F1": { "status": "answered", "value": ["kamar-tamu", "gudang"] },
+      "F2": { "status": "answered", "value": { "kamar-tidur-luas": 2, "ruang-keluarga-luas": 1, "dapur-nyaman": 1, "taman-hijau": 6, "parkir": 0, "ruang-kerja": 0 } },
+      "F3": { "status": "skipped" }
+    }
+  },
+  "site": {
+    "point": { "lat": -7.966, "lon": 112.633 },
+    "lot": { "source": "dimensions", "widthM": 10, "depthM": 20, "rotationDeg": 270 },
+    "frontEdges": [0],
+    "rules": { "kdbPercent": 60, "klb": null, "gsbFrontM": 4, "gsbSideM": null, "gsbRearM": null, "maxFloors": 1 }
+  },
+  "program": { "floors": 1, "overrides": {} }
+}

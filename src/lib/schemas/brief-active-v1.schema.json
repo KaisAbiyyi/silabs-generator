@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "brief-active-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "briefId", "activatedAt"],
+  "properties": {
+    "schemaVersion": { "const": "brief-active-v1" },
+    "briefId": { "type": "string", "pattern": "^b-\\d{8}-\\d{6}-[0-9a-f]{4}$" },
+    "activatedAt": { "type": "string" }
+  }
+}

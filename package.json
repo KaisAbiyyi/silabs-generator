@@ -1,0 +1,39 @@
+{
+  "name": "silabs-generator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev --host 127.0.0.1 --port 5176",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 5176",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "test": "bun test ./unit",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@turf/area": "7",
+    "ajv": "8",
+    "maplibre-gl": "5",
+    "suncalc": "1",
+    "terra-draw": "1",
+    "terra-draw-maplibre-gl-adapter": "1"
+  },
+  "devDependencies": {
+    "@lucide/svelte": "^1.25.0",
+    "@playwright/test": "^1.61.1",
+    "@sveltejs/adapter-node": "^5.5.7",
+    "@sveltejs/kit": "^2.63.0",
+    "@sveltejs/vite-plugin-svelte": "^7.1.2",
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/bun": "^1.4.5",
+    "@types/node": "^25",
+    "@types/suncalc": "^1.9.2",
+    "bits-ui": "^2.16.3",
+    "svelte": "^5.56.2",
+    "svelte-check": "^4.6.0",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^6.0.3",
+    "vite": "^8.0.16"
+  }
+}

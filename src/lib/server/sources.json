@@ -1,0 +1,8 @@
+{
+  "thinkhazard": false,
+  "inarisk": false,
+  "openMeteoArchive": false,
+  "inariskLayers": [],
+  "probedAt": null,
+  "note": "Placeholder until WP4 probes run; every optional source starts disabled."
+}

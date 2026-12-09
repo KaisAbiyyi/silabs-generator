@@ -1,0 +1,21 @@
+{
+  "id": "demo-lewati-semua",
+  "label": "Lewati semua",
+  "description": "Semua pertanyaan dilewati; lahan 'Belum tahu', aturan semua tidak diketahui. Uji: tidak ada default diam-diam.",
+  "dataClass": "dummy",
+  "profile": {
+    "path": "quick",
+    "answers": {
+      "A1": { "status": "skipped" }, "A2": { "status": "skipped" }, "B1": { "status": "skipped" }, "B2": { "status": "skipped" },
+      "C1": { "status": "skipped" }, "C2": { "status": "skipped" }, "C4": { "status": "skipped" }, "D1": { "status": "skipped" },
+      "D2": { "status": "skipped" }, "E1": { "status": "skipped" }, "F1": { "status": "skipped" }, "F2": { "status": "skipped" }
+    }
+  },
+  "site": {
+    "point": { "lat": -7.566, "lon": 110.817 },
+    "lot": { "source": "preset", "presetId": "8x15", "widthM": 8, "depthM": 15, "rotationDeg": 0 },
+    "frontEdges": [0],
+    "rules": { "kdbPercent": null, "klb": null, "gsbFrontM": null, "gsbSideM": null, "gsbRearM": null, "maxFloors": null }
+  },
+  "program": { "floors": 1, "overrides": {} }
+}

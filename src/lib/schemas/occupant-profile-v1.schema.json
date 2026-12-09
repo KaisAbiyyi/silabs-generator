@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "occupant-profile-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "profileId", "dataClass", "path", "answers", "signals", "provenance"],
+  "properties": {
+    "schemaVersion": { "const": "occupant-profile-v1" },
+    "profileId": { "type": "string" },
+    "dataClass": { "const": "dummy" },
+    "path": { "enum": ["quick", "full"] },
+    "answers": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "A1": { "$ref": "#/$defs/ans", "properties": { "value": { "enum": ["rumah-pertama-keluarga", "pindah-ke-rumah-lebih-besar", "rumah-masa-pensiun", "rumah-untuk-orang-tua", "disewakan-investasi"] } } },
+        "A2": { "$ref": "#/$defs/ans", "properties": { "value": { "type": "array", "minItems": 1, "maxItems": 3, "uniqueItems": true, "items": { "enum": ["tenang", "hangat", "terang", "lapang", "hijau", "rapi", "ramai", "privat", "sejuk"] } } } },
+        "B1": { "$ref": "#/$defs/ans", "properties": { "value": { "$ref": "#/$defs/household" } } },
+        "B2": { "$ref": "#/$defs/ans", "properties": { "value": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["tambah-anak", "orang-tua-ikut-tinggal", "anak-mulai-mandiri", "mulai-kerja-dari-rumah", "buka-usaha-di-rumah", "tidak-ada-perubahan"] } } } },
+        "B3": { "$ref": "#/$defs/ans", "properties": { "value": { "enum": ["ya", "tidak"] } } },
+        "C1": { "$ref": "#/$defs/ans", "properties": { "value": { "enum": ["kosong", "ada-yang-di-rumah", "wfh-setiap-hari"] } } },
+        "C2": { "$ref": "#/$defs/ans", "properties": { "value": { "enum": ["jarang-beli", "masak-sederhana", "masak-besar"] } } },
+        "C3": { "$ref": "#/$defs/ans", "properties": { "value": { "enum": ["meja-makan", "lesehan", "depan-tv", "tidak-tentu"] } } },
+        "C4": { "$ref": "#/$defs/ans", "properties": { "value": { "enum": ["ruang-keluarga-tv", "dapur-dan-meja-makan", "teras-atau-taman", "masing-masing-di-kamar"] } } },
+        "D1": { "$ref": "#/$defs/ans", "properties": { "value": {
+          "type": "object", "additionalProperties": false, "required": ["tamu-formal", "kerabat-menginap", "kumpul-besar"],
+          "properties": { "tamu-formal": { "$ref": "#/$defs/freq" }, "kerabat-menginap": { "$ref": "#/$defs/freq" }, "kumpul-besar": { "$ref": "#/$defs/freq" } } } } },
+        "D2": { "$ref": "#/$defs/ans", "properties": { "value": { "$ref": "#/$defs/five" } } },
+        "D3": { "$ref": "#/$defs/ans", "properties": { "value": { "$ref": "#/$defs/five" } } },
+        "D4": { "$ref": "#/$defs/ans", "properties": { "value": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["yang-kerja-dari-rumah", "anak-belajar", "tidur-siang", "tidak-ada"] } } } },
+        "E1": { "$ref": "#/$defs/ans", "properties": { "value": {
+          "type": "object", "additionalProperties": false, "required": ["pair1"],
+          "properties": {
+            "pair1": { "enum": ["terang-lapang", "teduh-akrab"] },
+            "pair2": { "enum": ["banyak-bukaan-ke-taman", "dinding-solid-lebih-privat"] },
+            "pair3": { "enum": ["plafon-tinggi", "plafon-rendah-akrab"] } } } } },
+        "E2": { "$ref": "#/$defs/ans", "properties": { "value": { "$ref": "#/$defs/five" } } },
+        "E3": { "$ref": "#/$defs/ans", "properties": { "value": { "enum": ["taman-tanaman", "jalan-aktivitas-luar", "tidak-penting-privat"] } } },
+        "F1": { "$ref": "#/$defs/ans", "properties": { "value": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["ruang-ibadah", "area-jemur", "gudang", "ruang-usaha-toko", "ruang-hobi", "kamar-tamu", "kamar-art", "parkir-motor", "parkir-mobil"] } } } },
+        "F2": { "$ref": "#/$defs/ans", "properties": { "value": {
+          "type": "object", "additionalProperties": false,
+          "required": ["kamar-tidur-luas", "ruang-keluarga-luas", "dapur-nyaman", "taman-hijau", "parkir", "ruang-kerja"],
+          "properties": {
+            "kamar-tidur-luas": { "$ref": "#/$defs/coin" }, "ruang-keluarga-luas": { "$ref": "#/$defs/coin" }, "dapur-nyaman": { "$ref": "#/$defs/coin" },
+            "taman-hijau": { "$ref": "#/$defs/coin" }, "parkir": { "$ref": "#/$defs/coin" }, "ruang-kerja": { "$ref": "#/$defs/coin" } } } } },
+        "F3": { "$ref": "#/$defs/ans", "properties": { "value": { "type": "string", "maxLength": 500 } } }
+      }
+    },
+    "signals": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "value", "from", "kind", "interpretation", "summaryText"],
+        "properties": {
+          "id": { "enum": ["projectGoal", "atmosphereWords", "household", "futureChanges", "growthStrategy", "stepFreeNeed", "groundFloorBedroomPreferred", "daytimeOccupancy", "needsWorkRoom", "kitchenMode", "diningMode", "socialHeart", "needsFormalLiving", "needsGuestRoom", "hostsLargeGatherings", "privacyGradient", "openness", "quietZones", "prospectVsRefuge", "openingPreference", "ceilingPreference", "coolingPreference", "viewPreference", "specialSpaces", "priorities"] },
+          "value": {},
+          "from": { "type": "array", "minItems": 1, "items": { "enum": ["A1", "A2", "B1", "B2", "B3", "C1", "C2", "C3", "C4", "D1", "D2", "D3", "D4", "E1", "E2", "E3", "F1", "F2", "F3"] } },
+          "kind": { "enum": ["fact", "preference", "hard-constraint"] },
+          "interpretation": { "type": "boolean" },
+          "summaryText": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "provenance": {
+      "type": "object", "additionalProperties": false, "required": ["app", "version", "completedAt"],
+      "properties": { "app": { "const": "silabs-generator" }, "version": { "type": "string" }, "completedAt": { "type": "string" } }
+    }
+  },
+  "$defs": {
+    "ans": {
+      "type": "object",
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["status", "value"], "properties": { "status": { "const": "answered" }, "value": true } },
+        { "type": "object", "additionalProperties": false, "required": ["status"], "properties": { "status": { "const": "skipped" } } }
+      ]
+    },
+    "freq": { "enum": ["jarang", "sebulan-sekali", "tiap-minggu"] },
+    "five": { "type": "integer", "minimum": 1, "maximum": 5 },
+    "coin": { "type": "integer", "minimum": 0, "maximum": 10 },
+    "count": { "type": "integer", "minimum": 0, "maximum": 6 },
+    "household": {
+      "type": "object", "additionalProperties": false,
+      "required": ["adults", "toddlers", "schoolAge", "teens", "elderly", "liveInHelper", "pets"],
+      "properties": {
+        "adults": { "$ref": "#/$defs/count" }, "toddlers": { "$ref": "#/$defs/count" }, "schoolAge": { "$ref": "#/$defs/count" },
+        "teens": { "$ref": "#/$defs/count" }, "elderly": { "$ref": "#/$defs/count" }, "liveInHelper": { "$ref": "#/$defs/count" },
+        "pets": { "type": "boolean" }
+      }
+    }
+  }
+}
