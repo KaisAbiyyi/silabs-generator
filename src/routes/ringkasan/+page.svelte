@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { buildSummary, buildSummaryDocument, CORRECTION_MAX, type Rating, type SummaryItem } from '$lib/onboarding/summary';
+	import { STORY_HINTS, STORY_MAX, emptyStory, entryOf, upsertEntry, type OwnerStory } from '$lib/onboarding/story';
 	import { jakartaIso } from '$lib/onboarding/meta';
 	import { api, briefIdFromUrl } from '$lib/client/draft.svelte';
 
@@ -27,12 +28,17 @@
 	let error = $state('');
 	let activated = $state(false);
 	let launched = $state(false);
+	let existingStory = $state<OwnerStory | null>(null);
+	let pesanText = $state('');
+	let pesanTimer: ReturnType<typeof setTimeout> | null = null;
 
 	$effect(() => {
 		const id = briefId;
 		if (!id) { goto('/'); return; }
 		(async () => {
 			const r = await api<{ parts: Record<string, any> }>('GET', `/api/brief/${id}`);
+			existingStory = (r.parts.story as OwnerStory | null) ?? null;
+			pesanText = entryOf(existingStory, 'pesan');
 			const fresh = buildSummary(r.parts.profile ?? null, r.parts.site ?? null, r.parts.program ?? null);
 			const prev: SummaryItem[] = r.parts.summary?.items ?? [];
 			items = fresh.map((it) => {
@@ -48,10 +54,27 @@
 		if (r !== 'fix') items[i].correction = '';
 	}
 
+	async function writePesan() {
+		if (!briefId) return;
+		if (pesanTimer) { clearTimeout(pesanTimer); pesanTimer = null; }
+		if (pesanText.trim() === '' && entryOf(existingStory, 'pesan') === '') return;
+		const next = upsertEntry(existingStory ?? emptyStory(briefId), 'pesan', pesanText, jakartaIso());
+		await api('PUT', `/api/brief/${briefId}/story`, next);
+		existingStory = next;
+	}
+	async function savePesan() {
+		try { await writePesan(); } catch (e) { error = String(e); }
+	}
+	function onPesanInput() {
+		if (pesanTimer) clearTimeout(pesanTimer);
+		pesanTimer = setTimeout(() => { void savePesan(); }, 200);
+	}
+
 	async function start() {
 		busy = true; error = '';
 		try {
 			const doc = buildSummaryDocument(briefId!, $state.snapshot(items), jakartaIso());
+			await writePesan(); // the message must be saved before activate reads the brief
 			await api('PUT', `/api/brief/${briefId}/summary`, doc);
 			await api('POST', `/api/brief/${briefId}/activate`);
 			activated = true;
@@ -121,6 +144,13 @@
 
 	{#if launched}<AgentLaunched />{/if}
 	{#if !launched}
+		<label class="block space-y-1">
+			<span class="text-sm font-medium">Pesan untuk arsitek (AI) ({pesanText.length}/{STORY_MAX})</span>
+			<textarea class="card w-full p-3" rows="4" maxlength={STORY_MAX} bind:value={pesanText}
+				oninput={onPesanInput} onblur={savePesan}
+				placeholder="Ada pesan khusus atau prioritas terakhir untuk arsitek AI? (opsional)"></textarea>
+			<span class="text-xs text-[#4b5058]">{STORY_HINTS.pesan}</span>
+		</label>
 		<div class="flex justify-end border-t border-[#e6e6df] pt-4">
 			<button type="button" class="btn btn-primary" disabled={!loaded || busy} onclick={start}>Mulai desain</button>
 		</div>

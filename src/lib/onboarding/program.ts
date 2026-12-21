@@ -42,9 +42,12 @@ export function def(id: string): RoomDef {
 	return d;
 }
 
+export interface RoomDimensions { widthM: number; depthM: number }
+
 export interface RoomEntry {
-	roomId: string; kind: Kind; label: string; size: Size; areaM2: number; count: number;
+	roomId: string; kind: Kind; label: string; size: Size | 'custom'; areaM2: number; count: number;
 	indoor: boolean; floor: 1 | null; source: string; atmosphere: string[];
+	dimensionsM?: RoomDimensions;
 	ensuite?: boolean; assumption?: boolean;
 }
 
@@ -52,6 +55,22 @@ export function makeRoom(id: string, size: Size, count: number, source: string):
 	const d = def(id);
 	const s = d.sizes[size] !== undefined ? size : (SIZES.find((x) => d.sizes[x] !== undefined) as Size);
 	return { roomId: id, kind: d.kind, label: d.label, size: s, areaM2: d.sizes[s]!, count, indoor: d.indoor, floor: null, source, atmosphere: [], ...(id === 'kt-utama' ? { ensuite: false } : {}) };
+}
+
+/** Set exact dimensions (size → 'custom', areaM2 → round1(w * d)) or clear back to catalogue size 'M' (or first defined). Pure. */
+export function setDimensions(room: RoomEntry, d: RoomDimensions | null): RoomEntry {
+	if (d === null) {
+		const { dimensionsM: _omit, ...rest } = room;
+		const fresh = makeRoom(room.roomId, 'M', room.count, 'user');
+		return { ...rest, size: fresh.size, areaM2: fresh.areaM2, source: 'user' };
+	}
+	return {
+		...room,
+		size: 'custom',
+		areaM2: Math.round(d.widthM * d.depthM * 10) / 10,
+		dimensionsM: { widthM: d.widthM, depthM: d.depthM },
+		source: 'user'
+	};
 }
 
 // ---------- Heuristics ----------
@@ -213,7 +232,7 @@ export function shrinkSuggestions(rooms: RoomEntry[], priorities: Record<string,
 	});
 	const out: Suggestion[] = [];
 	for (const r of rooms.filter((x) => x.count > 0 && x.roomId !== 'tangga').sort((a, b) => b.areaM2 - a.areaM2)) {
-		if (excluded(r)) continue;
+		if (excluded(r) || r.size === 'custom') continue;
 		const d = def(r.roomId);
 		const idx = SIZES.indexOf(r.size);
 		const smaller = SIZES.slice(0, idx).reverse().find((s) => d.sizes[s] !== undefined);
@@ -309,7 +328,7 @@ export function buildProgram(
 	const budget = computeBudget(rooms, floors, site);
 	const adjacency: Adjacency[] = triggeredRules(profile, rooms).map((r) => ({ ...r, source: 'rule', confirmed: confirmations[r.ruleId] ?? true }));
 	return {
-		schemaVersion: 'room-program-v1' as const,
+		schemaVersion: 'room-program-v2' as const,
 		programId: briefId,
 		dataClass: DATA_CLASS,
 		floors,

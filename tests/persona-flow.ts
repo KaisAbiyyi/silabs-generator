@@ -9,7 +9,7 @@ export async function walkPersonaToSummary(page: Page) {
 	await gotoReady(page, '/');
 	await page.getByRole('combobox', { name: 'Pilih persona contoh' }).selectOption('demo-keluarga-muda');
 	await page.getByRole('button', { name: 'Muat contoh' }).click();
-	await page.waitForURL(/\/tahap-1\/A1\?brief=/);
+	await page.waitForURL(/\/tahap-1\/S0\?brief=/);
 	const id = new URL(page.url()).searchParams.get('brief')!;
 
 	// Stage 1: the persona pre-fills every answer; the user still walks every screen.

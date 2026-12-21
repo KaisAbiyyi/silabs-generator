@@ -26,7 +26,7 @@ test('E4 demo-keluarga-muda end-to-end → activate → files exist', async ({ p
 	expect(active.briefId).toBe(id);
 	for (const [file, schema] of [
 		['occupant-profile.json', 'occupant-profile-v1'], ['site-context.json', 'site-context-v1'],
-		['room-program.json', 'room-program-v1'], ['brief-summary.json', 'brief-summary-v1']
+		['room-program.json', 'room-program-v2'], ['brief-summary.json', 'brief-summary-v1']
 	] as const) {
 		const v = validate(schema, readJson(id, file));
 		expect(v.ok, `${file} ${JSON.stringify(v)}`).toBe(true);

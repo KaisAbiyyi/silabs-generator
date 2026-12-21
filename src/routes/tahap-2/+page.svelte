@@ -11,16 +11,38 @@
 	} from '$lib/onboarding/site';
 	import { personaSiteInputs } from '$lib/onboarding/personas';
 	import { jakartaIso } from '$lib/onboarding/meta';
+	import {
+		COMPASS_DIRECTIONS, DIRECTION_LABELS, NOISE_LABELS, NOISE_LEVELS, POSITION_LABELS, SIDE_CONDITIONS,
+		SIDE_CONDITION_LABELS, SITE_POSITIONS, SOIL_NOTE_MAX, STORY_HINTS, STORY_MAX, emptyStory, entryOf,
+		setSiteFacts, upsertEntry,
+		type CompassDirection, type NoiseLevel, type OwnerStory, type SideCondition, type SiteFacts, type SitePosition
+	} from '$lib/onboarding/story';
 	import { api, briefIdFromUrl, loadDraft } from '$lib/client/draft.svelte';
 
 	type LotTab = 'drawn' | 'dimensions' | 'preset';
 	const STEPS = ['L0', 'L1', 'L2', 'L3', 'L4', 'L5', 'L6'] as const;
 	const briefId = $derived(briefIdFromUrl(page.url));
 
-	let step = $state(0);
+	let step = $state<number | 'LF'>(0);
 	let mapRef = $state<ReturnType<typeof MapStage> | null>(null);
 	let error = $state('');
 	let busy = $state(false);
+
+	// Story & LF (map-free)
+	let existingStory = $state<OwnerStory | null>(null);
+	let lokasiText = $state('');
+	let lfLotWidthM = $state('');
+	let lfLotDepthM = $state('');
+	let lfPosition = $state<SitePosition | ''>('');
+	let lfFacing = $state<CompassDirection | ''>('');
+	let lfFrontRoadWidthM = $state('');
+	let lfSideCondition = $state<SideCondition | ''>('');
+	let lfSideWidthM = $state('');
+	let lfNoise = $state<NoiseLevel | ''>('');
+	let lfWindFrom = $state<CompassDirection | ''>('');
+	let lfTempMin = $state('');
+	let lfTempMax = $state('');
+	let lfSoilNote = $state('');
 
 	// L1
 	let query = $state('');
@@ -53,6 +75,27 @@
 		if (!id) { goto('/'); return; }
 		if (prefilled) return;
 		prefilled = true;
+		api<{ parts: Record<string, any> }>('GET', `/api/brief/${id}`)
+			.then((r) => {
+				const st = (r.parts.story as OwnerStory | null) ?? null;
+				existingStory = st;
+				lokasiText = entryOf(st, 'lokasi');
+				const sf = st?.siteFacts;
+				if (sf && sf.status === 'answered') {
+					if (sf.lotWidthM !== undefined) lfLotWidthM = String(sf.lotWidthM);
+					if (sf.lotDepthM !== undefined) lfLotDepthM = String(sf.lotDepthM);
+					if (sf.position) lfPosition = sf.position;
+					if (sf.facing) lfFacing = sf.facing;
+					if (sf.frontRoadWidthM !== undefined) lfFrontRoadWidthM = String(sf.frontRoadWidthM);
+					if (sf.sideCondition) lfSideCondition = sf.sideCondition;
+					if (sf.sideWidthM !== undefined) lfSideWidthM = String(sf.sideWidthM);
+					if (sf.noise) lfNoise = sf.noise;
+					if (sf.windFrom) lfWindFrom = sf.windFrom;
+					if (sf.dayTempC) { lfTempMin = String(sf.dayTempC.min); lfTempMax = String(sf.dayTempC.max); }
+					if (sf.soilNote) lfSoilNote = sf.soilNote;
+				}
+			})
+			.catch(() => {});
 		const persona = loadDraft(id).persona;
 		const inputs = persona ? personaSiteInputs(persona) : null;
 		if (!persona || !inputs || persona.site.skip) return;
@@ -83,7 +126,83 @@
 	const rulesValid = $derived(RULES.every((r) => unknown[r.key] || (rules[r.key] !== null && ruleInRange(r.key, Number(rules[r.key])))));
 
 	// ---- actions ----
-	function back() { if (step === 0) goto(`/tahap-1/pilih?brief=${briefId}`); else step = step === 6 ? 5 : step - 1; }
+	function back() {
+		if (step === 0) goto(`/tahap-1/pilih?brief=${briefId}`);
+		else if (step === 'LF') step = 0;
+		else step = step === 6 ? 5 : step - 1;
+	}
+
+	function parseOptNum(raw: string): number | undefined {
+		const s = String(raw ?? '').trim();
+		if (s === '') return undefined;
+		const n = Number(s);
+		return Number.isFinite(n) ? n : NaN;
+	}
+
+	const lfError = $derived.by(() => {
+		const w = parseOptNum(lfLotWidthM), d = parseOptNum(lfLotDepthM);
+		if (w !== undefined && (Number.isNaN(w) || w < 3 || w > 100 || Math.abs(w * 10 - Math.round(w * 10)) > 1e-6)) return 'Lebar lahan harus 3–100 m (kelipatan 0,1).';
+		if (d !== undefined && (Number.isNaN(d) || d < 3 || d > 100 || Math.abs(d * 10 - Math.round(d * 10)) > 1e-6)) return 'Panjang lahan harus 3–100 m (kelipatan 0,1).';
+		const fr = parseOptNum(lfFrontRoadWidthM), sw = parseOptNum(lfSideWidthM);
+		if (fr !== undefined && (Number.isNaN(fr) || fr < 0.5 || fr > 30)) return 'Lebar jalan depan harus 0,5–30 m.';
+		if (sw !== undefined && (Number.isNaN(sw) || sw < 0.5 || sw > 30)) return 'Lebar sisi samping harus 0,5–30 m.';
+		const tmin = parseOptNum(lfTempMin), tmax = parseOptNum(lfTempMax);
+		if ((tmin !== undefined) !== (tmax !== undefined)) return 'Isi suhu minimum dan maksimum, atau kosongkan keduanya.';
+		if (tmin !== undefined && tmax !== undefined) {
+			if (Number.isNaN(tmin) || Number.isNaN(tmax) || tmin < 15 || tmax > 45 || tmin > tmax) return 'Suhu siang harus antara 15–45 °C dan min ≤ maks.';
+		}
+		return '';
+	});
+
+	async function saveLF() {
+		if (!briefId || lfError) return;
+		busy = true; error = '';
+		try {
+			const w = parseOptNum(lfLotWidthM), d = parseOptNum(lfLotDepthM);
+			const fr = parseOptNum(lfFrontRoadWidthM), sw = parseOptNum(lfSideWidthM);
+			const tmin = parseOptNum(lfTempMin), tmax = parseOptNum(lfTempMax);
+			const hasAny = w !== undefined || d !== undefined || lfPosition !== '' || lfFacing !== ''
+				|| fr !== undefined || lfSideCondition !== '' || sw !== undefined || lfNoise !== ''
+				|| lfWindFrom !== '' || (tmin !== undefined && tmax !== undefined) || lfSoilNote.trim() !== '';
+			const facts: SiteFacts = hasAny
+				? {
+					status: 'answered',
+					...(w !== undefined ? { lotWidthM: w } : {}),
+					...(d !== undefined ? { lotDepthM: d } : {}),
+					...(lfPosition ? { position: lfPosition } : {}),
+					...(lfFacing ? { facing: lfFacing } : {}),
+					...(fr !== undefined ? { frontRoadWidthM: fr } : {}),
+					...(lfSideCondition ? { sideCondition: lfSideCondition } : {}),
+					...(sw !== undefined ? { sideWidthM: sw } : {}),
+					...(lfNoise ? { noise: lfNoise } : {}),
+					...(lfWindFrom ? { windFrom: lfWindFrom } : {}),
+					...(tmin !== undefined && tmax !== undefined ? { dayTempC: { min: tmin, max: tmax } } : {}),
+					...(lfSoilNote.trim() !== '' ? { soilNote: lfSoilNote.trim() } : {})
+				}
+				: { status: 'skipped' };
+			const now = jakartaIso();
+			let nextStory = setSiteFacts(existingStory ?? emptyStory(briefId, now), facts, now);
+			nextStory = upsertEntry(nextStory, 'lokasi', lokasiText, now);
+			await api('PUT', `/api/brief/${briefId}/story`, nextStory);
+			existingStory = nextStory;
+			await api('PUT', `/api/brief/${briefId}/site`, buildSkippedSite(briefId));
+			await goto(`/tahap-3?brief=${briefId}`);
+		} catch (e) { error = String(e); } finally { busy = false; }
+	}
+
+	async function finishMap() {
+		if (!briefId) return;
+		if (lokasiText.trim() !== '' || entryOf(existingStory, 'lokasi') !== '') {
+			busy = true; error = '';
+			try {
+				const next = upsertEntry(existingStory ?? emptyStory(briefId), 'lokasi', lokasiText, jakartaIso());
+				await api('PUT', `/api/brief/${briefId}/story`, next);
+				existingStory = next;
+			} catch (e) { error = String(e); busy = false; return; }
+			busy = false;
+		}
+		await goto(`/tahap-3?brief=${briefId}`);
+	}
 
 	async function skipStage() {
 		busy = true;
@@ -194,7 +313,101 @@
 		onback={back} onskip={skipStage} onnext={() => (step = 1)}>
 		<div class="card space-y-3 p-4">
 			<p>Lokasi ini akan dikirim ke model AI yang kamu pilih untuk membantu desain. Ini data contoh/prototype.</p>
+			<div class="grid gap-2 sm:grid-cols-2">
+				<button type="button" class="btn btn-primary" onclick={() => (step = 1)} disabled={busy}>Pakai peta</button>
+				<button type="button" class="btn btn-ghost" onclick={() => (step = 'LF')} disabled={busy}>Isi tanpa peta</button>
+			</div>
 			<button type="button" class="btn btn-ghost" onclick={skipStage} disabled={busy}>Lewati tahap lokasi</button>
+		</div>
+	</WizardShell>
+{:else if step === 'LF'}
+	<WizardShell stageLabel="Tahap 2 dari 3 · Lokasi" title="Ceritakan kondisi lahanmu (tanpa peta)"
+		why="Isi sebisanya saja — semua kolom opsional. Data ini membantu arsitek AI merespons jalan, matahari, angin, dan kebisingan."
+		progress={0.5} nextLabel="Lanjut ke program ruang" nextDisabled={busy || !!lfError}
+		onback={back} onskip={skipStage} onnext={saveLF}>
+		<div class="space-y-4">
+			<div class="grid grid-cols-2 gap-3">
+				<label class="space-y-1">
+					<span class="text-sm font-medium">Lebar lahan (m)</span>
+					<input class="tap w-full rounded-[12px] border border-[#cfcfc6] px-3" type="number" min="3" max="100" step="0.1" bind:value={lfLotWidthM} />
+				</label>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">Panjang lahan (m)</span>
+					<input class="tap w-full rounded-[12px] border border-[#cfcfc6] px-3" type="number" min="3" max="100" step="0.1" bind:value={lfLotDepthM} />
+				</label>
+			</div>
+			<div class="grid gap-3 sm:grid-cols-2">
+				<label class="space-y-1">
+					<span class="text-sm font-medium">Posisi lahan</span>
+					<select class="tap w-full rounded-[12px] border border-[#cfcfc6] bg-white px-3" bind:value={lfPosition}>
+						<option value="">Belum tahu</option>
+						{#each SITE_POSITIONS as pos}<option value={pos}>{POSITION_LABELS[pos]}</option>{/each}
+					</select>
+				</label>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">Menghadap</span>
+					<select class="tap w-full rounded-[12px] border border-[#cfcfc6] bg-white px-3" bind:value={lfFacing}>
+						<option value="">Belum tahu</option>
+						{#each COMPASS_DIRECTIONS as dir}<option value={dir}>{DIRECTION_LABELS[dir]}</option>{/each}
+					</select>
+				</label>
+			</div>
+			<div class="grid gap-3 sm:grid-cols-3">
+				<label class="space-y-1">
+					<span class="text-sm font-medium">Lebar jalan depan (m)</span>
+					<input class="tap w-full rounded-[12px] border border-[#cfcfc6] px-3" type="number" min="0.5" max="30" step="0.1" bind:value={lfFrontRoadWidthM} />
+				</label>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">Kondisi samping</span>
+					<select class="tap w-full rounded-[12px] border border-[#cfcfc6] bg-white px-3" bind:value={lfSideCondition}>
+						<option value="">Belum tahu</option>
+						{#each SIDE_CONDITIONS as sc}<option value={sc}>{SIDE_CONDITION_LABELS[sc]}</option>{/each}
+					</select>
+				</label>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">Lebar akses samping (m)</span>
+					<input class="tap w-full rounded-[12px] border border-[#cfcfc6] px-3" type="number" min="0.5" max="30" step="0.1" bind:value={lfSideWidthM} />
+				</label>
+			</div>
+			<div class="grid gap-3 sm:grid-cols-2">
+				<label class="space-y-1">
+					<span class="text-sm font-medium">Tingkat kebisingan</span>
+					<select class="tap w-full rounded-[12px] border border-[#cfcfc6] bg-white px-3" bind:value={lfNoise}>
+						<option value="">Belum tahu</option>
+						{#each NOISE_LEVELS as nl}<option value={nl}>{NOISE_LABELS[nl]}</option>{/each}
+					</select>
+				</label>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">Angin dominan dari</span>
+					<select class="tap w-full rounded-[12px] border border-[#cfcfc6] bg-white px-3" bind:value={lfWindFrom}>
+						<option value="">Belum tahu</option>
+						{#each COMPASS_DIRECTIONS as dir}<option value={dir}>{DIRECTION_LABELS[dir]}</option>{/each}
+					</select>
+				</label>
+			</div>
+			<div class="grid grid-cols-2 gap-3">
+				<label class="space-y-1">
+					<span class="text-sm font-medium">Suhu siang min (°C)</span>
+					<input class="tap w-full rounded-[12px] border border-[#cfcfc6] px-3" type="number" min="15" max="45" step="0.5" bind:value={lfTempMin} />
+				</label>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">Suhu siang maks (°C)</span>
+					<input class="tap w-full rounded-[12px] border border-[#cfcfc6] px-3" type="number" min="15" max="45" step="0.5" bind:value={lfTempMax} />
+				</label>
+			</div>
+			<label class="block space-y-1">
+				<span class="text-sm font-medium">Catatan kondisi tanah ({lfSoilNote.length}/{SOIL_NOTE_MAX})</span>
+				<input class="tap w-full rounded-[12px] border border-[#cfcfc6] px-3" type="text" maxlength={SOIL_NOTE_MAX} bind:value={lfSoilNote}
+					placeholder="mis. lempung merah padat, muka air tanah ±1,8 m" />
+			</label>
+			<label class="block space-y-1">
+				<span class="text-sm font-medium">Cerita tentang lokasi & lingkungan ({lokasiText.length}/{STORY_MAX})</span>
+				<textarea class="card w-full p-3" rows="5" maxlength={STORY_MAX} bind:value={lokasiText}
+					placeholder="Ceritakan suasana sekitar, lalu lintas, matahari sore, atau hal penting lainnya (opsional)"></textarea>
+				<span class="text-xs text-[#4b5058]">{STORY_HINTS.lokasi}</span>
+			</label>
+			{#if lfError}<p class="text-sm text-[var(--color-error)]" role="alert">{lfError}</p>{/if}
+			{#if error}<p class="text-sm text-[var(--color-error)]" role="alert">{error}</p>{/if}
 		</div>
 	</WizardShell>
 {:else}
@@ -203,7 +416,7 @@
 		onskip={step === 3 ? () => { selectTab('preset'); nextFrom3(); } : step === 4 ? () => { edgesSkipped = true; frontEdges = []; step = 5; } : step === 5 ? () => { for (const r of RULES) unknown[r.key] = true; compute(); } : undefined}
 		nextLabel={step === 5 ? 'Hitung' : step === 6 ? 'Lanjut ke program ruang' : 'Lanjut'}
 		nextDisabled={busy || (step === 2 && !pin) || (step === 3 && !lot) || (step === 5 && !rulesValid) || (step === 6 && !saved)}
-		onnext={() => { if (step === 3) nextFrom3(); else if (step === 5) compute(); else if (step === 6) goto(`/tahap-3?brief=${briefId}`); else step += 1; }}>
+		onnext={() => { if (step === 3) nextFrom3(); else if (step === 5) compute(); else if (step === 6) finishMap(); else if (typeof step === 'number') step += 1; }}>
 		<div class="space-y-4">
 			{#if step === 1}
 				<label class="block space-y-1">
@@ -309,6 +522,12 @@
 						<p class="text-xs text-[#4b5058]">Data: {doc.attributions.join(' · ')}</p>
 						{#if saved}<p class="text-sm text-[var(--color-accent)]" role="status" data-testid="site-saved">Tersimpan.</p>{/if}
 					</div>
+					<label class="block space-y-1">
+						<span class="text-sm font-medium">Cerita tambahan tentang lahan & lingkungan ({lokasiText.length}/{STORY_MAX})</span>
+						<textarea class="card w-full p-3" rows="4" maxlength={STORY_MAX} bind:value={lokasiText}
+							placeholder="Ceritakan kebisingan, arah matahari, tetangga, atau akses jalan (opsional)"></textarea>
+						<span class="text-xs text-[#4b5058]">{STORY_HINTS.lokasi}</span>
+					</label>
 				{/if}
 			{/if}
 			{#if error}<p class="text-sm text-[var(--color-error)]" role="alert">{error}</p>{/if}

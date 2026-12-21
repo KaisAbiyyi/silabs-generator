@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { activate, briefDir, createBrief, deleteBrief, StorageError, writePart, writeSnapshot } from '../src/lib/server/storage';
+import { activate, briefDir, createBrief, deleteBrief, readPart, StorageError, writePart, writeSnapshot } from '../src/lib/server/storage';
 import { buildProfile } from '../src/lib/onboarding/signals';
+import { buildProgram, makeRoom } from '../src/lib/onboarding/program';
+import { emptyStory, upsertEntry } from '../src/lib/onboarding/story';
 import { buildSummaryDocument } from '../src/lib/onboarding/summary';
 import { tempRoot } from './helpers';
 
@@ -76,5 +78,36 @@ describe('U4 activate / delete', () => {
 		activate(root, a);
 		deleteBrief(root, b);
 		expect(JSON.parse(fs.readFileSync(path.join(root, 'active.json'), 'utf8')).briefId).toBe(a);
+	});
+});
+
+describe('T4 story storage + program v1/v2 read compatibility', () => {
+	test('writePart story writes owner-story.json atomically and reads back', () => {
+		const root = tempRoot('t4a');
+		const { briefId } = createBrief(root);
+		const story = upsertEntry(emptyStory(briefId, '2026-12-09T10:00:00+07:00'), 'profil', 'Rumah nyaman', '2026-12-09T10:00:00+07:00');
+		writePart(root, briefId, 'story', story);
+		const files = fs.readdirSync(path.join(root, briefId));
+		expect(files).toContain('owner-story.json');
+		expect(files.some((f) => f.endsWith('.tmp'))).toBe(false);
+		expect(readPart(root, briefId, 'story')).toEqual(story);
+	});
+
+	test('story write for unknown brief → 404', () => {
+		const root = tempRoot('t4b');
+		const unknownId = 'b-20261209-101010-abcd';
+		const story = emptyStory(unknownId, '2026-12-09T10:00:00+07:00');
+		expect(status(() => writePart(root, unknownId, 'story', story))).toBe(404);
+	});
+
+	test('existing room-program-v1 file validates against v1 when read; v1 rejected on write', () => {
+		const root = tempRoot('t4c');
+		const { briefId } = createBrief(root);
+		const v2 = buildProgram(briefId, 1, [makeRoom('kt-utama', 'M', 1, 'user')], null, { lotAreaM2: null, maxFootprintM2: null, dependsOnAssumption: false, maxFloorsAnswered: null }, {}, '2026-12-09T10:00:00+07:00');
+		const v1 = { ...v2, schemaVersion: 'room-program-v1' };
+		expect(status(() => writePart(root, briefId, 'program', v1))).toBe(422);
+
+		fs.writeFileSync(path.join(root, briefId, 'room-program.json'), JSON.stringify(v1, null, 2));
+		expect(readPart(root, briefId, 'program')).toEqual(v1);
 	});
 });

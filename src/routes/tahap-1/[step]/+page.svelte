@@ -13,16 +13,19 @@
 		type Answers, type RowId
 	} from '$lib/onboarding/questions';
 	import { buildProfile } from '$lib/onboarding/signals';
+	import { STORY_HINTS, STORY_MAX, emptyStory, entryOf, upsertEntry, type OwnerStory } from '$lib/onboarding/story';
 	import { jakartaIso } from '$lib/onboarding/meta';
 	import { api, briefIdFromUrl, loadDraft, saveDraft, type Draft } from '$lib/client/draft.svelte';
 
 	const briefId = $derived(briefIdFromUrl(page.url));
-	const step = $derived(page.params.step as RowId | 'pilih');
+	const step = $derived(page.params.step as 'S0' | RowId | 'pilih');
 	const phase = $derived<'quick' | 'extra'>(page.url.searchParams.get('phase') === 'extra' ? 'extra' : 'quick');
 
 	let draft = $state<Draft | null>(null);
 	let value = $state<any>(null);
 	let valueStep = $state<string | null>(null);
+	let existingStory = $state<OwnerStory | null>(null);
+	let storyText = $state('');
 	let saving = $state(false);
 	let error = $state('');
 
@@ -47,6 +50,19 @@
 		draft = d;
 		error = '';
 		if (s === 'pilih') return;
+		if (s === 'S0') {
+			value = '';
+			valueStep = 'S0';
+			api<{ parts: Record<string, any> }>('GET', `/api/brief/${id}`)
+				.then((r) => {
+					if (step !== 'S0' || briefId !== id) return;
+					const st = (r.parts.story as OwnerStory | null) ?? null;
+					existingStory = st;
+					storyText = entryOf(st, 'profil');
+				})
+				.catch(() => {});
+			return;
+		}
 		const own = d.answers[s];
 		const pre = d.persona?.profile.answers?.[s];
 		const src = own?.status === 'answered' ? own.value : pre?.status === 'answered' ? pre.value : undefined;
@@ -54,18 +70,18 @@
 		valueStep = s;
 	});
 
-	const q = $derived(step === 'pilih' ? null : question(step));
+	const q = $derived(step === 'pilih' || step === 'S0' ? null : question(step));
 	const answers = $derived<Answers>(draft?.answers ?? {});
-	const sequence = $derived<RowId[]>(phase === 'quick' ? quickPath(answers) : extraPath(answers));
+	const sequence = $derived<('S0' | RowId)[]>(phase === 'quick' ? ['S0', ...quickPath(answers)] : extraPath(answers));
 	const index = $derived(step === 'pilih' ? -1 : sequence.indexOf(step));
 	const pathRows = $derived<RowId[]>(draft?.path === 'full' || phase === 'extra'
 		? [...new Set([...quickPath(answers), ...extraPath(answers)])] : quickPath(answers));
 	const done = $derived(pathRows.filter((r) => answers[r] !== undefined).length);
-	const progress = $derived(step === 'pilih' ? done / Math.max(1, pathRows.length) : done / Math.max(1, pathRows.length));
+	const progress = $derived(step === 'S0' ? 0 : (done + 1) / Math.max(1, pathRows.length + 1));
 	const valid = $derived(q ? (q.form === 'text' ? isValidAnswer(q.id, value) : isValidAnswer(q.id, value, phase)) : false);
 
-	function href(id: RowId | 'pilih', ph: 'quick' | 'extra' = phase) {
-		return `/tahap-1/${id}?brief=${briefId}${ph === 'extra' && id !== 'pilih' ? '&phase=extra' : ''}`;
+	function href(id: 'S0' | RowId | 'pilih', ph: 'quick' | 'extra' = phase) {
+		return `/tahap-1/${id}?brief=${briefId}${ph === 'extra' && id !== 'pilih' && id !== 'S0' ? '&phase=extra' : ''}`;
 	}
 
 	function commit(next: Answers) {
@@ -75,12 +91,48 @@
 	}
 
 	async function advance(nextAnswers: Answers) {
-		const seq = phase === 'quick' ? quickPath(nextAnswers) : extraPath(nextAnswers);
-		const i = seq.indexOf(step as RowId);
+		const seq = phase === 'quick' ? ['S0' as const, ...quickPath(nextAnswers)] : extraPath(nextAnswers);
+		const i = seq.indexOf(step as 'S0' | RowId);
 		const nxt = seq[i + 1];
 		if (nxt) return goto(href(nxt));
 		if (phase === 'quick') return goto(href('pilih'));
 		return finish('full');
+	}
+
+	async function onS0Next() {
+		if (!briefId) return;
+		if (storyText.trim().length > 0 || entryOf(existingStory, 'profil') !== '') {
+			saving = true; error = '';
+			try {
+				const next = upsertEntry(existingStory ?? emptyStory(briefId), 'profil', storyText, jakartaIso());
+				await api('PUT', `/api/brief/${briefId}/story`, next);
+				existingStory = next;
+			} catch (e) {
+				error = `Gagal menyimpan: ${e}`;
+				saving = false;
+				return;
+			}
+			saving = false;
+		}
+		await goto(href('A1', 'quick'));
+	}
+
+	async function onS0Skip() {
+		if (!briefId) return;
+		if (existingStory && entryOf(existingStory, 'profil') !== '') {
+			saving = true; error = '';
+			try {
+				const next = upsertEntry(existingStory, 'profil', '', jakartaIso());
+				await api('PUT', `/api/brief/${briefId}/story`, next);
+				existingStory = next;
+			} catch (e) {
+				error = `Gagal menyimpan: ${e}`;
+				saving = false;
+				return;
+			}
+			saving = false;
+		}
+		await goto(href('A1', 'quick'));
 	}
 
 	function onnext() {
@@ -106,6 +158,7 @@
 	}
 
 	function onback() {
+		if (step === 'S0') return goto('/');
 		if (step === 'pilih') return goto(href(quickPath(answers).at(-1)!, 'quick'));
 		if (index > 0) return goto(href(sequence[index - 1]));
 		if (phase === 'extra') return goto(href('pilih'));
@@ -135,7 +188,20 @@
 
 <svelte:head><title>Cerita Rumahmu · SILABS</title></svelte:head>
 
-{#if step === 'pilih'}
+{#if step === 'S0' && draft && valueStep === 'S0'}
+	<WizardShell {stageLabel} title="Ceritakan rumah impianmu dengan kata-katamu sendiri"
+		why="Ceritamu disimpan apa adanya untuk dibaca arsitek AI — hal-hal penting yang tidak muat di pilihan ganda."
+		progress={0} nextDisabled={saving} onback={onback} onskip={onS0Skip} onnext={onS0Next}>
+		<label class="block space-y-2">
+			<span class="sr-only">Ceritakan rumah impianmu dengan kata-katamu sendiri</span>
+			<textarea class="card w-full p-3" rows="8" maxlength={STORY_MAX} bind:value={storyText}
+				placeholder="Tulis dengan bahasamu sendiri (opsional)"></textarea>
+			<div class="text-xs text-[#4b5058]">{storyText.length}/{STORY_MAX}</div>
+			<p class="text-xs text-[#4b5058]">{STORY_HINTS.profil}</p>
+		</label>
+		{#if error}<p class="mt-2 text-[var(--color-error)]">{error}</p>{/if}
+	</WizardShell>
+{:else if step === 'pilih'}
 	<section class="mx-auto max-w-[640px] space-y-5">
 		<p class="text-sm font-medium text-[var(--color-accent)]">{stageLabel}</p>
 		<h1 class="text-2xl font-bold">Jalur cepat selesai 🎉</h1>
