@@ -2,7 +2,12 @@
 
 This folder is a **remote copy** of the owner's local workspace docs, so that every implementer can read the plans from GitHub or from a `silabs-generator` checkout. The master copy lives in the owner's workspace (`D:\projects\sibambo\docs\`). When the two differ, the owner's copy wins, and the reviewer re-syncs this folder.
 
-**Start here:** [implementation-plan/HANDOFF_PROMPT_2026-12-09_SIB-EXP-ONBOARD-001-WP06-WP10_v1.1.md](implementation-plan/HANDOFF_PROMPT_2026-12-09_SIB-EXP-ONBOARD-001-WP06-WP10_v1.1.md). Read its **Machine setup** section, then copy the prompt for your WP.
+**Start here (21 Dec 2026):** open the prompt with your name.
+- [Jarwo](implementation-plan/HANDOFF_PROMPT_2026-12-21_SIB-EDITOR-DETAIL-001-JARWO_v1.0.md): building elements and Editor UI groundwork
+- [Alvin](implementation-plan/HANDOFF_PROMPT_2026-12-21_SIB-MCP-DEPTH-001-ALVIN_v1.0.md): brief compiler, MCP depth, modeling operations
+- [Nazar](implementation-plan/HANDOFF_PROMPT_2026-12-21_SIB-EDITOR-UX-001-NAZAR_v1.0.md): UI design, with the [SILABS UI brief](research/SILABS_UI_BRIEF_UNTUK_NAZAR_2026-12-21.html) (download, then open in a browser)
+
+The 9 December WP-06…WP-10 prompts are history; their **Machine setup** section still applies.
 
 | Folder | Contents |
 |---|---|
