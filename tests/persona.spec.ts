@@ -13,7 +13,7 @@ test('E4 demo-keluarga-muda end-to-end → activate → files exist', async ({ p
 	await gotoReady(page, '/');
 	await page.getByRole('combobox', { name: 'Pilih persona contoh' }).selectOption('demo-keluarga-muda');
 	await page.getByRole('button', { name: 'Muat contoh' }).click();
-	await page.waitForURL(/\/tahap-1\/A1\?brief=/);
+	await page.waitForURL(/\/tahap-1\/S0\?brief=/);
 	const id = new URL(page.url()).searchParams.get('brief')!;
 
 	// Stage 1: the persona pre-fills every answer; the user still walks every screen.
@@ -57,7 +57,7 @@ test('E4 demo-keluarga-muda end-to-end → activate → files exist', async ({ p
 	expect(active.briefId).toBe(id);
 	for (const [file, schema] of [
 		['occupant-profile.json', 'occupant-profile-v1'], ['site-context.json', 'site-context-v1'],
-		['room-program.json', 'room-program-v1'], ['brief-summary.json', 'brief-summary-v1']
+		['room-program.json', 'room-program-v2'], ['brief-summary.json', 'brief-summary-v1']
 	] as const) {
 		const v = validate(schema, readJson(id, file));
 		expect(v.ok, `${file} ${JSON.stringify(v)}`).toBe(true);

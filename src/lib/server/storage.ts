@@ -13,7 +13,8 @@ export const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 
 export const PARTS = {
 	profile: { file: 'occupant-profile.json', schema: 'occupant-profile-v1' },
 	site: { file: 'site-context.json', schema: 'site-context-v1' },
-	program: { file: 'room-program.json', schema: 'room-program-v1' },
+	program: { file: 'room-program.json', schema: 'room-program-v2' },
+	story: { file: 'owner-story.json', schema: 'owner-story-v1' },
 	summary: { file: 'brief-summary.json', schema: 'brief-summary-v1' }
 } as const satisfies Record<string, { file: string; schema: SchemaId }>;
 export type JsonPart = keyof typeof PARTS;
@@ -75,7 +76,14 @@ export function writeSnapshot(root: string, id: string, png: Buffer): void {
 export function readPart(root: string, id: string, part: JsonPart): unknown | null {
 	const file = path.join(briefDir(root, id), PARTS[part].file);
 	if (!fs.existsSync(file)) return null;
-	return JSON.parse(fs.readFileSync(file, 'utf8'));
+	const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
+	const schema: SchemaId =
+		part === 'program' && doc?.schemaVersion === 'room-program-v1'
+			? 'room-program-v1'
+			: PARTS[part].schema;
+	const v = validate(schema, doc);
+	if (!v.ok) throw new StorageError(422, 'schema', v.errors);
+	return doc;
 }
 
 export function readBrief(root: string, id: string) {

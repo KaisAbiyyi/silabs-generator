@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { buildSummary, buildSummaryDocument, CORRECTION_MAX, type Rating, type SummaryItem } from '$lib/onboarding/summary';
+	import { STORY_HINTS, STORY_MAX, emptyStory, entryOf, upsertEntry, type OwnerStory } from '$lib/onboarding/story';
 	import { jakartaIso } from '$lib/onboarding/meta';
 	import { api, briefIdFromUrl } from '$lib/client/draft.svelte';
 
@@ -25,12 +26,17 @@
 	let error = $state('');
 	let activated = $state(false);
 	let copied = $state(false);
+	let existingStory = $state<OwnerStory | null>(null);
+	let pesanText = $state('');
+	let pesanTimer: ReturnType<typeof setTimeout> | null = null;
 
 	$effect(() => {
 		const id = briefId;
 		if (!id) { goto('/'); return; }
 		(async () => {
 			const r = await api<{ parts: Record<string, any> }>('GET', `/api/brief/${id}`);
+			existingStory = (r.parts.story as OwnerStory | null) ?? null;
+			pesanText = entryOf(existingStory, 'pesan');
 			const fresh = buildSummary(r.parts.profile ?? null, r.parts.site ?? null, r.parts.program ?? null);
 			const prev: SummaryItem[] = r.parts.summary?.items ?? [];
 			items = fresh.map((it) => {
@@ -44,6 +50,21 @@
 	function rate(i: number, r: Rating) {
 		items[i].rating = r;
 		if (r !== 'fix') items[i].correction = '';
+	}
+
+	async function savePesan() {
+		if (!briefId) return;
+		if (pesanTimer) { clearTimeout(pesanTimer); pesanTimer = null; }
+		if (pesanText.trim() === '' && entryOf(existingStory, 'pesan') === '') return;
+		try {
+			const next = upsertEntry(existingStory ?? emptyStory(briefId), 'pesan', pesanText, jakartaIso());
+			await api('PUT', `/api/brief/${briefId}/story`, next);
+			existingStory = next;
+		} catch (e) { error = String(e); }
+	}
+	function onPesanInput() {
+		if (pesanTimer) clearTimeout(pesanTimer);
+		pesanTimer = setTimeout(() => { void savePesan(); }, 200);
 	}
 
 	async function start() {
@@ -108,6 +129,13 @@
 	{#if error}<p class="text-sm text-[var(--color-error)]" role="alert">{error}</p>{/if}
 
 	{#if !activated}
+		<label class="block space-y-1">
+			<span class="text-sm font-medium">Pesan untuk arsitek (AI) ({pesanText.length}/{STORY_MAX})</span>
+			<textarea class="card w-full p-3" rows="4" maxlength={STORY_MAX} bind:value={pesanText}
+				oninput={onPesanInput} onblur={savePesan}
+				placeholder="Ada pesan khusus atau prioritas terakhir untuk arsitek AI? (opsional)"></textarea>
+			<span class="text-xs text-[#4b5058]">{STORY_HINTS.pesan}</span>
+		</label>
 		<div class="flex justify-end border-t border-[#e6e6df] pt-4">
 			<button type="button" class="btn btn-primary" disabled={!loaded || busy} onclick={start}>Mulai desain</button>
 		</div>
