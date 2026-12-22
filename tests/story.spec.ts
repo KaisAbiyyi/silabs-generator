@@ -93,6 +93,34 @@ test('P1 S0 story saved, LF form saved + site skipped, room exact size, pesan sa
 	}).toBe('Tolong beri kanopi teduh di sisi barat daya.');
 });
 
+test('Ringkasan keeps Pesan and Mulai desain disabled until the brief has loaded', async ({ page, request }) => {
+	const { brief } = await createBrief(request);
+	const id = brief.briefId;
+	let release!: () => void;
+	const held = new Promise<void>((resolve) => (release = resolve));
+	await page.route(`**/api/brief/${id}`, async (route) => {
+		if (route.request().method() === 'GET') await held;
+		await route.continue();
+	});
+
+	await gotoReady(page, `/ringkasan?brief=${id}`);
+	const pesanBox = page.getByLabel(/Pesan untuk arsitek \(AI\)/);
+	const start = page.getByRole('button', { name: 'Mulai desain', exact: true });
+	await expect(page.getByText('Memuat…')).toBeVisible();
+	await expect(pesanBox).toBeDisabled();
+	await expect(start).toBeDisabled();
+
+	release();
+	await expect(pesanBox).toBeEnabled();
+	await expect(start).toBeEnabled();
+	await pesanBox.fill('Utamakan teras yang teduh.');
+	await pesanBox.blur();
+	await expect.poll(() => {
+		if (!exists(id, 'owner-story.json')) return '';
+		return readJson(id, 'owner-story.json').entries.find((e: any) => e.stage === 'pesan')?.text ?? '';
+	}).toBe('Utamakan teras yang teduh.');
+});
+
 test('P1 negative: Lewati on S0 stores no entry; PUT unknown brief story returns 404', async ({ page, request }) => {
 	const { brief } = await createBrief(request);
 	const id = brief.briefId;

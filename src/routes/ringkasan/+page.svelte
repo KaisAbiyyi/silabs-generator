@@ -153,7 +153,7 @@
 	{#if !launched}
 		<label class="block space-y-1">
 			<span class="text-sm font-medium">Pesan untuk arsitek (AI) ({pesanText.length}/{STORY_MAX})</span>
-			<textarea class="card w-full p-3" rows="4" maxlength={STORY_MAX} bind:value={pesanText}
+			<textarea class="card w-full p-3" rows="4" maxlength={STORY_MAX} bind:value={pesanText} disabled={!loaded}
 				oninput={onPesanInput} onblur={() => { void savePesan().catch((e) => (error = String(e))); }}
 				placeholder="Ada pesan khusus atau prioritas terakhir untuk arsitek AI? (opsional)"></textarea>
 			<span class="text-xs text-[#4b5058]">{STORY_HINTS.pesan}</span>

@@ -24,11 +24,22 @@ test('P2 ready: Mulai desain opens the launched state and records the expected s
 	useFixture('ready');
 	const id = await walkPersonaToSummary(page);
 
+	// Read the brief folder while the launch request is held, i.e. before the server can spawn.
+	let atLaunch: { activeId: string; narrative: string } | undefined;
+	await page.route('**/api/agent/launch', async (route) => {
+		const activeId = JSON.parse(fs.readFileSync(path.join(BRIEF_ROOT, 'active.json'), 'utf8')).briefId;
+		const file = path.join(BRIEF_ROOT, activeId, 'design-brief.md');
+		atLaunch = { activeId, narrative: fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '' };
+		await route.continue();
+	});
+
 	await page.getByRole('button', { name: 'Mulai desain', exact: true }).click();
 	await expect(page.getByText('Claude Code sedang bekerja di jendela terminal baru. Lihat hasilnya di Editor.')).toBeVisible();
 	const editor = page.getByRole('link', { name: 'Buka Editor Sibambo' });
 	await expect(editor).toHaveAttribute('href', 'http://127.0.0.1:5175');
 	await expect(editor).toHaveAttribute('target', '_blank');
+	expect(atLaunch?.activeId).toBe(id);
+	expect(atLaunch?.narrative.startsWith('# Brief desain')).toBe(true);
 	const spawn = JSON.parse(fs.readFileSync(spawnFile, 'utf8'));
 	expect(spawn.file).toBe('cmd.exe');
 	expect(spawn.args).toEqual(['/k', path.join(launchFolder, 'run-claude-' + id + '.cmd')]);
