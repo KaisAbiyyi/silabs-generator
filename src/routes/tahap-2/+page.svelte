@@ -207,6 +207,10 @@
 	async function skipStage() {
 		busy = true;
 		try {
+			const current = await api<{ parts: { story: OwnerStory | null } }>('GET', `/api/brief/${briefId}`);
+			const nextStory = setSiteFacts(current.parts.story ?? emptyStory(briefId!), { status: 'skipped' });
+			await api('PUT', `/api/brief/${briefId}/story`, nextStory);
+			existingStory = nextStory;
 			await api('PUT', `/api/brief/${briefId}/site`, buildSkippedSite(briefId!));
 			await goto(`/tahap-3?brief=${briefId}`);
 		} catch (e) { error = String(e); } finally { busy = false; }

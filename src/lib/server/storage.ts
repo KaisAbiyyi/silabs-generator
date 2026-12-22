@@ -4,6 +4,12 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { validate, type SchemaId } from '../schemas/validate';
 import { APP, DATA_CLASS, jakartaIso, jakartaStamp } from '../onboarding/meta';
+import { compileDesignBrief, MAX_NARRATIVE } from '../onboarding/designBrief';
+import type { OccupantProfile } from '../onboarding/signals';
+import type { SiteContext } from '../onboarding/site';
+import type { RoomProgram } from '../onboarding/program';
+import type { OwnerStory } from '../onboarding/story';
+import type { SummaryItem } from '../onboarding/summary';
 
 export const BRIEF_ID = /^b-\d{8}-\d{6}-[0-9a-f]{4}$/;
 export const MAX_JSON = 256 * 1024;
@@ -93,6 +99,11 @@ export function readBrief(root: string, id: string) {
 	return { brief, parts, snapshot: fs.existsSync(path.join(dir, SNAPSHOT_FILE)), active: activeId(root) === id };
 }
 
+export function readNarrative(root: string, id: string): string | null {
+	const file = path.join(briefDir(root, id), 'design-brief.md');
+	return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+}
+
 export function listBriefs(root: string) {
 	if (!fs.existsSync(root)) return [];
 	const active = activeId(root);
@@ -117,6 +128,16 @@ export function activate(root: string, id: string, now = new Date()) {
 	const doc = { schemaVersion: 'brief-active-v1', briefId: id, activatedAt: jakartaIso(now) };
 	const v = validate('brief-active-v1', doc);
 	if (!v.ok) throw new StorageError(422, 'schema', v.errors);
+	const md = compileDesignBrief({
+		briefId: id, compiledAt: doc.activatedAt,
+		profile: readPart(root, id, 'profile') as OccupantProfile | null,
+		site: readPart(root, id, 'site') as SiteContext | null,
+		program: readPart(root, id, 'program') as RoomProgram | null,
+		story: readPart(root, id, 'story') as OwnerStory | null,
+		summary: readPart(root, id, 'summary') as { items: SummaryItem[] } | null
+	});
+	if (Buffer.byteLength(md) > MAX_NARRATIVE) throw new StorageError(413, 'design brief too large');
+	writeAtomic(path.join(dir, 'design-brief.md'), md);
 	writeAtomic(path.join(root, 'active.json'), JSON.stringify(doc, null, 2));
 	return doc;
 }

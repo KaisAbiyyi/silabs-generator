@@ -21,6 +21,7 @@ describe('U19 personas', () => {
 				const v = validate(schema, doc);
 				expect(v.ok, `${id} ${schema}: ${JSON.stringify(v)}`).toBe(true);
 			}
+			if (docs.story) expect(validate('owner-story-v1', docs.story).ok).toBe(true);
 		});
 	}
 	test('demo-lewati-semua profile has no signals', () => {
