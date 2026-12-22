@@ -2,6 +2,9 @@
 import { APP, DATA_CLASS } from './meta';
 import type { OccupantProfile } from './signals';
 import type { RoomProgram } from './program';
+import type { SiteContext } from './site';
+import type { OwnerStory } from './story';
+import { briefSections, SECTION_TITLES } from './designBrief';
 
 export type Rating = null | 'correct' | 'fix' | 'wrong';
 export interface SummaryItem {
@@ -11,42 +14,24 @@ export interface SummaryItem {
 }
 export const CORRECTION_MAX = 200;
 
-const fmt = (v: number) => v.toLocaleString('id-ID');
-
-export function buildSummary(profile: OccupantProfile | null | undefined, site: any, program: RoomProgram | null | undefined): SummaryItem[] {
-	const items: SummaryItem[] = [];
-	const item = (p: Omit<SummaryItem, 'rating' | 'correction'>) => items.push({ ...p, rating: null, correction: '' });
-
-	for (const s of profile?.signals ?? []) {
-		item({
-			itemId: `s1-${s.id}`, stage: 1, text: s.summaryText, from: s.from,
-			kind: s.kind === 'hard-constraint' ? 'constraint' : s.kind, interpretation: s.interpretation, assumption: false
-		});
-	}
-
-	if (site && site.status === 'answered') {
-		const d = site.derived;
-		item({ itemId: 's2-area', stage: 2, text: `Luas lahan sekitar ${fmt(d.areaM2.value)} m²${site.lot.assumption ? ' (asumsi: contoh ukuran lahan)' : ''}${d.areaWarning ? ' — di luar rentang wajar 30–2.000 m²' : ''}.`, from: ['L3'], kind: 'fact', interpretation: false, assumption: d.areaM2.dependsOnAssumption });
-		if (d.facing.status === 'answered') {
-			item({ itemId: 's2-facing', stage: 2, text: `Rumah menghadap ${d.facing.label} (${fmt(d.facing.azimuthDeg)}°)${d.facing.interpretation ? ', ditebak dari jalan terdekat' : ''}.`, from: ['L4'], kind: 'fact', interpretation: d.facing.interpretation, assumption: d.facing.dependsOnAssumption === true });
-		} else {
-			item({ itemId: 's2-facing', stage: 2, text: 'Arah hadap rumah belum diketahui.', from: ['L4'], kind: 'fact', interpretation: false, assumption: false });
-		}
-		item({ itemId: 's2-footprint', stage: 2, text: `Perkiraan luas lantai dasar maksimal ${fmt(d.maxFootprintM2.value)} m²${d.maxFootprintM2.dependsOnAssumption ? ' (asumsi)' : ''}.`, from: ['L3', 'L5'], kind: 'fact', interpretation: false, assumption: d.maxFootprintM2.dependsOnAssumption });
-		item({ itemId: 's2-risk', stage: 2, text: riskLine(site.risk), from: ['L6'], kind: 'fact', interpretation: false, assumption: false });
-	}
-
-	if (program) {
-		const b = program.budget;
-		const budgetText = b.status === 'unchecked'
-			? 'anggaran luas belum dicek karena lahan belum diketahui'
-			: `batas ${fmt(b.maxFloorAreaM2!)} m²${b.dependsOnAssumption ? ' (asumsi)' : ''}`;
-		item({ itemId: 's3-total', stage: 3, text: `Program ruang ${program.floors} lantai: ruang dalam ${fmt(b.interiorM2)} m² + sirkulasi ${fmt(b.circulationM2)} m² = ${fmt(b.totalM2)} m²; ${budgetText}.`, from: ['P1', 'P2'], kind: 'fact', interpretation: false, assumption: b.dependsOnAssumption });
-		for (const w of program.warnings) {
-			item({ itemId: `s3-w-${w.code}`, stage: 3, text: w.detail, from: ['P2'], kind: 'fact', interpretation: false, assumption: false });
-		}
-	}
-	return items;
+export function buildSummary(
+	profile: OccupantProfile | null | undefined,
+	site: SiteContext | null | undefined,
+	program: RoomProgram | null | undefined,
+	story: OwnerStory | null = null,
+	summary: { items: SummaryItem[] } | null = null
+): SummaryItem[] {
+	const sections = briefSections({ profile: profile ?? null, site: site ?? null, program: program ?? null, story, summary });
+	const signals = profile?.signals ?? [];
+	return sections.map((body, i) => ({
+		itemId: `sec-${i + 1}`, stage: i < 3 ? 1 : i === 3 ? 2 : 3,
+		text: `${i + 1}. ${SECTION_TITLES[i]}\n${body}`,
+		from: i === 1 || i === 2 ? [...new Set(signals.flatMap((s) => s.from))] : [],
+		kind: i === 6 ? 'constraint' : i === 1 ? 'preference' : 'fact',
+		interpretation: (i === 1 || i === 2) && signals.some((s) => s.interpretation),
+		assumption: i === 3 ? site?.status === 'answered' && site.derived.maxFootprintM2.dependsOnAssumption : i === 4 ? !!program?.budget.dependsOnAssumption : i === 8,
+		rating: null, correction: ''
+	}));
 }
 
 export function riskLine(risk: any): string {

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { activate, briefDir, createBrief, deleteBrief, readPart, StorageError, writePart, writeSnapshot } from '../src/lib/server/storage';
+import { activate, briefDir, createBrief, deleteBrief, readPart, readNarrative, StorageError, writePart, writeSnapshot } from '../src/lib/server/storage';
 import { buildProfile } from '../src/lib/onboarding/signals';
 import { buildProgram, makeRoom } from '../src/lib/onboarding/program';
 import { emptyStory, upsertEntry } from '../src/lib/onboarding/story';
@@ -69,6 +69,27 @@ describe('U4 activate / delete', () => {
 		deleteBrief(root, id);
 		expect(fs.existsSync(path.join(root, 'active.json'))).toBe(false);
 		expect(fs.existsSync(path.join(root, id))).toBe(false);
+	});
+	test('T6 narrative committed before active pointer', () => {
+		const root = tempRoot('t6-order');
+		const id = ready(root);
+		// Fail the pointer rename after the narrative is written.
+		fs.mkdirSync(path.join(root, 'active.json'));
+		expect(() => activate(root, id)).toThrow();
+		expect(readNarrative(root, id)).toStartWith('# Brief desain');
+		expect(fs.statSync(path.join(root, 'active.json')).isDirectory()).toBe(true);
+	});
+	test('T6 compile failure leaves no active pointer', () => {
+		const root = tempRoot('t6-fail');
+		const id = ready(root);
+		const big = Array.from({ length: 350 }, (_, i) => ({
+			itemId: `legacy-${i}`, stage: 1 as const, text: 'x'.repeat(205), from: [],
+			kind: 'fact' as const, interpretation: false, assumption: false, rating: 'wrong' as const, correction: ''
+		}));
+		writePart(root, id, 'summary', buildSummaryDocument(id, big, '2026-12-09T10:00:00+07:00'));
+		expect(() => activate(root, id)).toThrow('exceeds 64 KiB');
+		expect(fs.existsSync(path.join(root, 'active.json'))).toBe(false);
+		expect(readNarrative(root, id)).toBeNull();
 	});
 	test('delete another brief leaves active.json', () => {
 		const root = tempRoot('u4c');

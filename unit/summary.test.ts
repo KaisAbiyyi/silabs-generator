@@ -1,40 +1,31 @@
 import { describe, expect, test } from 'bun:test';
-import fs from 'node:fs';
-import path from 'node:path';
 import { buildSummary } from '../src/lib/onboarding/summary';
+import { SECTION_TITLES } from '../src/lib/onboarding/designBrief';
 import { personaDocuments, type Persona } from '../src/lib/onboarding/personas';
 import { buildSkippedSite } from '../src/lib/onboarding/site';
+import fixture from '../fixtures/personas/demo-keluarga-muda.json';
 
-const AT = '2026-12-09T10:00:00+07:00';
-const load = (id: string) => JSON.parse(fs.readFileSync(path.join(import.meta.dir, '..', 'fixtures', 'personas', `${id}.json`), 'utf8')) as Persona;
+const { profile, site, program, story } = personaDocuments(fixture as Persona, 'b-20261209-100000-aaaa', '2026-12-09T10:00:00+07:00');
 
-describe('U18 summary items', () => {
-	const { profile, site, program } = personaDocuments(load('demo-keluarga-muda'), 'b-20261209-100000-aaaa', AT);
-	const items = buildSummary(profile, site, program);
-
-	test('every signal becomes exactly one item with copied flags', () => {
-		expect(profile.signals.length).toBeGreaterThan(0);
-		for (const s of profile.signals) {
-			const hits = items.filter((i) => i.itemId === `s1-${s.id}`);
-			expect(hits.length).toBe(1);
-			expect(hits[0].text).toBe(s.summaryText);
-			expect(hits[0].interpretation).toBe(s.interpretation);
-			expect(hits[0].rating).toBeNull();
-			expect(hits[0].correction).toBe('');
+describe('D13 summary sections', () => {
+	const items = buildSummary(profile, site, program, story);
+	test('one rating per brief section, with exact stable IDs', () => {
+		expect(items.map((i) => i.itemId)).toEqual(SECTION_TITLES.map((_, i) => `sec-${i + 1}`));
+		for (const item of items) {
+			expect(item.rating).toBeNull();
+			expect(item.correction).toBe('');
 		}
 	});
-	test('site facts carry the assumption flags', () => {
-		const fp = items.find((i) => i.itemId === 's2-footprint')!;
-		expect(fp.assumption).toBe(site.status === 'answered' ? (site as any).derived.maxFootprintM2.dependsOnAssumption : false);
-		expect(items.find((i) => i.itemId === 's2-risk')!.text).toContain('indikatif, bukan kajian risiko resmi');
+	test('site carries assumption flags and indicative risk label', () => {
+		expect(items[3].assumption).toBe(site.status === 'answered' && site.derived.maxFootprintM2.dependsOnAssumption);
+		expect(items[3].text).toContain('indikatif, bukan kajian risiko resmi');
 	});
-	test('program total and every warning are items', () => {
-		expect(items.some((i) => i.itemId === 's3-total')).toBe(true);
-		for (const w of program.warnings) expect(items.some((i) => i.itemId === `s3-w-${w.code}`)).toBe(true);
+	test('program totals and warnings retained', () => {
+		expect(items[4].text).toContain('sirkulasi');
+		for (const w of program.warnings) expect(items[4].text).toContain(w.detail);
 	});
-	test('skipped stage contributes no items', () => {
-		const none = buildSummary(profile, buildSkippedSite('x'), program);
-		expect(none.filter((i) => i.stage === 2)).toEqual([]);
-		expect(buildSummary(null, null, null)).toEqual([]);
+	test('skipped stages retain empty-state sections and unknowns', () => {
+		expect(buildSummary(profile, buildSkippedSite('x'), program)[3].text).toContain('Lahan belum diketahui');
+		expect(buildSummary(null, null, null)).toHaveLength(9);
 	});
 });
