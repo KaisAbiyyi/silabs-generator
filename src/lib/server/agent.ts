@@ -1,4 +1,4 @@
-import { spawn, spawnSync, type SpawnOptions } from 'node:child_process';
+import { execFile, spawn, type SpawnOptions } from 'node:child_process';
 import fs from 'node:fs';
 import { connect } from 'node:net';
 import path from 'node:path';
@@ -14,15 +14,20 @@ export interface AgentStatus {
 	ready: boolean;
 }
 
+interface CommandResult {
+	status: number | null;
+	stdout?: string | null;
+}
+
 export interface AgentDependencies {
 	run: (file: string, args: string[], options: { encoding: 'utf8'; timeout: number; shell?: boolean }) =>
-		{ status: number | null; stdout?: string | null };
+		CommandResult | Promise<CommandResult>;
 	tcp: (port: number, timeout: number) => Promise<boolean>;
 	readFile: (file: string) => string;
 	spawnConsole: (file: string, args: string[], options: SpawnOptions) => void | Promise<void>;
 }
 
-function tcp(port: number, timeout: number): Promise<boolean> {
+export function tcp(port: number, timeout: number): Promise<boolean> {
 	return new Promise((resolve) => {
 		const socket = connect({ host: '127.0.0.1', port });
 		const done = (open: boolean) => { socket.destroy(); resolve(open); };
@@ -33,11 +38,22 @@ function tcp(port: number, timeout: number): Promise<boolean> {
 	});
 }
 
+// Must stay asynchronous: a blocked event loop makes the parallel port checks time out and report a running Editor as off.
+export function runCommand(...[file, args, options]: Parameters<AgentDependencies['run']>): Promise<CommandResult> {
+	return new Promise((resolve) => {
+		const child = execFile(file, args, options, (error, stdout) => {
+			const status = error ? (typeof error.code === 'number' ? error.code : null) : 0;
+			resolve({ status, stdout });
+		});
+		child.stdin?.end();
+	});
+}
+
 const real: AgentDependencies = {
 	run: (file, args, options) => {
-		if (!options.shell) return spawnSync(file, args, options);
+		if (!options.shell) return runCommand(file, args, options);
 		// cmd.exe requires explicit quotes around a batch file on a path with spaces.
-		try { return spawnSync('"' + safePath(file) + '"', args, options); }
+		try { return runCommand('"' + safePath(file) + '"', args, options); }
 		catch (error) {
 			if (error instanceof LaunchError) return { status: null };
 			throw error;
@@ -80,19 +96,19 @@ export function createAgent({ deps, win, playground, briefRoot, fixtureStatus }:
 	const paths = win ? path.win32 : path.posix;
 	let cached: { until: number; result: Promise<AgentStatus> } | undefined;
 
-	function resolveClaude(): string | null {
-		const result = deps.run(win ? 'where.exe' : 'which', ['claude'], { encoding: 'utf8', timeout: 5000 });
+	async function resolveClaude(): Promise<string | null> {
+		const result = await deps.run(win ? 'where.exe' : 'which', ['claude'], { encoding: 'utf8', timeout: 5000 });
 		const lines = result.status === 0 ? (result.stdout ?? '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean) : [];
 		return (win && lines.find((line) => /\.(exe|cmd)$/i.test(line))) || lines[0] || null;
 	}
 
-	function claudeVersion(file: string): string | null {
-		const result = claudeCommand(file, ['--version']);
+	async function claudeVersion(file: string): Promise<string | null> {
+		const result = await claudeCommand(file, ['--version']);
 		return result.status === 0 ? (result.stdout ?? '').trim().split(/\r?\n/, 1)[0] : null;
 	}
 
-	function claudeLoggedIn(file: string): AgentStatus['login'] {
-		const result = claudeCommand(file, ['auth', 'status']);
+	async function claudeLoggedIn(file: string): Promise<AgentStatus['login']> {
+		const result = await claudeCommand(file, ['auth', 'status']);
 		return result.status === 0 ? 'ok' : 'no';
 	}
 
@@ -120,10 +136,10 @@ export function createAgent({ deps, win, playground, briefRoot, fixtureStatus }:
 	async function probe(): Promise<AgentStatus> {
 		if (fixtureStatus) return fixtureStatus();
 		const stackCheck = stackUp();
-		const file = resolveClaude();
-		const version = file ? claudeVersion(file) : null;
+		const file = await resolveClaude();
+		const version = file ? await claudeVersion(file) : null;
 		const claude = { ok: version !== null, version, path: file };
-		const login = claude.ok && file ? claudeLoggedIn(file) : 'no';
+		const login = claude.ok && file ? await claudeLoggedIn(file) : 'no';
 		const linked = mcpLinked();
 		const stack = await stackCheck;
 		return { claude, login, stack, linked, ready: claude.ok && login !== 'no' && stack && linked };
