@@ -9,7 +9,7 @@ This folder is a **remote copy** of the owner's local workspace docs, so that ev
 - [Alvin](implementation-plan/HANDOFF_PROMPT_2026-12-22_SIB-MCP-DEPTH-001-ALVIN_v1.2.md): three small SILABS fixes, Execute, Editor page split, then tools, viewport and agent; replaces v1.1
 - [Nazar](implementation-plan/HANDOFF_PROMPT_2026-12-22_SIB-EDITOR-UX-001-NAZAR_v1.1.md): UI design, with the [SILABS UI brief](research/SILABS_UI_BRIEF_UNTUK_NAZAR_2026-12-21.html) (download, then open in a browser)
 
-**Alvin, already done (22 Dec):** the three small SILABS fixes, the Execute integration and the flip/rotate guide were completed on Kais's request. See the [review](implementation-review/IMPLEMENTATION_REVIEW_2026-12-22_READY-WP-07-10-31_v1.0.md); do not redo them.
+**Alvin, already done (22 Dec):** the three small SILABS fixes, the Execute integration and the flip/rotate guide were completed on Kais's request. See the [review](implementation-review/IMPLEMENTATION_REVIEW_2026-12-22_READY-WP-07-10-31_v1.0.md); do not redo them. SILABS PRs 4 and 2 are merged; next is the owner test of a real launch (ONB-M3).
 
 The 9 December WP-06…WP-10 prompts are history; their **Machine setup** section still applies.
 
