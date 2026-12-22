@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
+	import { page } from '$app/state';
+	import { getAgentStatus } from '$lib/client/agent';
 	import { api, saveDraft } from '$lib/client/draft.svelte';
 	import { PERSONA_IDS } from '$lib/onboarding/personas';
 
@@ -13,7 +15,14 @@
 	async function refresh() {
 		briefs = (await api<{ briefs: BriefRow[] }>('GET', '/api/brief')).briefs;
 	}
-	onMount(refresh);
+	let agentReady = $state<boolean | null>(null);
+
+	onMount(() => {
+		void refresh().catch((e) => { error = String(e); });
+		void getAgentStatus(page.data.agentToken)
+			.then((status) => { agentReady = status.ready; })
+			.catch(() => { agentReady = false; });
+	});
 
 	async function start(withPersona: boolean) {
 		busy = true; error = '';
@@ -45,6 +54,12 @@
 		<h1 class="text-3xl font-bold">Ceritakan rumah yang kamu impikan</h1>
 		<p class="text-[#4b5058]">Tiga tahap singkat: <strong>Cerita Rumahmu</strong>, <strong>Di Mana Rumahmu?</strong>, dan <strong>Ruang Apa Saja?</strong>. Semua pertanyaan boleh dilewati. Jawabanmu disimpan di komputer ini sebagai data contoh, lalu dibaca agent desain setelah kamu menekan <em>Mulai desain</em>.</p>
 	</div>
+
+	<a class="card flex items-center gap-3 p-4" href="/siapkan">
+		<span aria-hidden="true" class="h-3 w-3 rounded-full {agentReady === null ? 'bg-[#cfcfc6]' : agentReady ? 'bg-[var(--color-accent)]' : 'bg-[var(--color-error)]'}"></span>
+		<span class="font-semibold">0 · Siapkan Claude Code dan Editor</span>
+		<span class="text-sm">{agentReady === null ? 'Memeriksa…' : agentReady ? 'Siap' : 'Belum siap'}</span>
+	</a>
 
 	<div class="card space-y-4 p-5">
 		<button class="btn btn-primary w-full" disabled={busy} onclick={() => start(false)}>Mulai</button>
