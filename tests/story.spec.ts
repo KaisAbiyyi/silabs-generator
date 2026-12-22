@@ -118,3 +118,19 @@ test('P1 negative: Lewati on S0 stores no entry; PUT unknown brief story returns
 	});
 	expect(res.status()).toBe(404);
 });
+
+test('Stage 2 skip clears previously saved site facts', async ({ page, request }) => {
+	const { brief } = await createBrief(request);
+	const id = brief.briefId;
+	await gotoReady(page, `/tahap-2?brief=${id}`);
+	await page.getByRole('button', { name: 'Isi tanpa peta' }).click();
+	await page.getByLabel('Lebar lahan (m)').fill('8');
+	await page.getByRole('button', { name: 'Lanjut ke program ruang' }).click();
+	await page.waitForURL(/\/tahap-3\?brief=/);
+	expect(readJson(id, 'owner-story.json').siteFacts).toEqual({ status: 'answered', lotWidthM: 8 });
+	await gotoReady(page, `/tahap-2?brief=${id}`);
+	await page.getByRole('button', { name: 'Lewati tahap lokasi' }).click();
+	await page.waitForURL(/\/tahap-3\?brief=/);
+	expect(readJson(id, 'owner-story.json').siteFacts).toEqual({ status: 'skipped' });
+	expect(readJson(id, 'site-context.json').status).toBe('skipped');
+});

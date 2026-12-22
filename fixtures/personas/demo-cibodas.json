@@ -1,0 +1,127 @@
+{
+  "id": "demo-cibodas",
+  "label": "Cibodas",
+  "description": "Kasus pembanding asli owner, satu lantai, 2 dewasa dan 1 balita.",
+  "dataClass": "dummy",
+  "profile": {
+    "path": "quick",
+    "answers": {
+      "A2": {
+        "status": "answered",
+        "value": [
+          "sejuk",
+          "lapang"
+        ]
+      },
+      "B1": {
+        "status": "answered",
+        "value": {
+          "adults": 2,
+          "toddlers": 1,
+          "schoolAge": 0,
+          "teens": 0,
+          "elderly": 0,
+          "liveInHelper": 0,
+          "pets": false
+        }
+      },
+      "C4": {
+        "status": "answered",
+        "value": "ruang-keluarga-tv"
+      },
+      "E1": {
+        "status": "answered",
+        "value": {
+          "pair1": "teduh-akrab"
+        }
+      },
+      "F1": {
+        "status": "answered",
+        "value": [
+          "area-jemur",
+          "parkir-mobil"
+        ]
+      }
+    }
+  },
+  "site": {
+    "skip": true
+  },
+  "story": {
+    "entries": [
+      {
+        "stage": "profil",
+        "text": "Secara pribadi dan keseharian, setelah seharian bekerja di jalanan Tangerang yang macet, berisik, dan panas, saya ingin begitu membuka pintu rumah rasanya langsung adem dan terputus dari keramaian luar. Saya juga agak cemas kalau anak balita saya bisa langsung lari ke arah jalan motor, jadi saya butuh rasa aman bahwa batas antara ruang bermain anak dan jalan luar terlindungi dengan baik tanpa membuat rumah terasa seperti penjara yang tertutup rapat. Selain itu, saya dan pasangan paling tidak betah berada di ruangan yang silau kena matahari sore atau terasa pengap seperti lorong sempit—kami lebih suka cahaya alami yang lembut dan teduh, di mana kami bisa duduk santai di ruang keluarga sambil tetap merasa terhubung satu sama lain meskipun salah satu sedang memasak di dapur dan yang lain menemani anak."
+      },
+      {
+        "stage": "lokasi",
+        "text": "Lahan berada di kawasan permukiman padat di Kecamatan Cibodas, Kota Tangerang, dengan ukuran tapak 8 × 12 meter (96 m²) pada posisi hook (sudut) yang menghadap ke arah barat daya. Jalan lingkungan di sisi depan memiliki lebar 4 meter dengan lalu lintas sepeda motor warga yang cukup aktif pada pagi dan sore hari, sementara sisi samping berbatasan dengan gang pejalan kaki selebar 1,5 meter. Kondisi kontur tanah relatif datar dengan struktur tanah lempung merah padat bekas kebun pekarangan, serta muka air tanah dangkal di kedalaman sekitar 1,8 meter. Berdasarkan pengamatan mikroklimat setempat, suhu udara siang hari berkisar antara 33°C hingga 35°C dengan paparan radiasi matahari sore yang cukup menyengat di fasad barat daya, hembusan angin dominan bergerak dari arah barat laut menuju tenggara pada sore hari namun sebagian terhalang deretan rumah dua lantai di seberang jalan, dan tingkat kebisingan lingkungan berada pada kategori sedang akibat aktivitas warga sekitar sehingga tapak membutuhkan penyangga termal sekaligus akustik di sisi depan dan samping."
+      },
+      {
+        "stage": "program",
+        "text": "Untuk program ruangnya, kami menginginkan hunian 1 lantai yang ringkas namun terasa lega untuk keluarga muda dengan satu anak balita. Area depan difungsikan sebagai carport untuk satu mobil kecil sekaligus teras transisi yang terlindung dari tampias hujan, dilanjutkan dengan ruang tamu yang menyatu secara open-plan dengan ruang keluarga seluas kurang lebih 4 × 4,5 meter, serta area makan keluarga di sebelahnya yang terhubung langsung dengan dapur bersih agar alur penyajian makanan dan pengawasan anak tetap mudah dilakukan dalam satu pandangan. Untuk zona privat, dibutuhkan dua kamar tidur yang terdiri dari kamar tidur utama berukuran 3,5 × 3,5 meter dan kamar tidur anak berukuran 3 × 3 meter dengan satu kamar mandi bersama yang posisinya mudah diakses dari area tengah maupun kamar tidur, serta area servis terbuka di bagian paling belakang lahan untuk tempat mencuci, menjemur pakaian, dan taman kecil sebagai jalur sirkulasi udara silang serta pencahayaan alami bagi area dapur dan kamar."
+      }
+    ],
+    "siteFacts": {
+      "status": "answered",
+      "lotWidthM": 8,
+      "lotDepthM": 12,
+      "position": "hook",
+      "facing": "barat-daya",
+      "frontRoadWidthM": 4,
+      "sideCondition": "gang",
+      "sideWidthM": 1.5,
+      "noise": "sedang",
+      "windFrom": "barat-laut",
+      "dayTempC": {
+        "min": 33,
+        "max": 35
+      },
+      "soilNote": "lempung merah padat, muka air tanah ±1,8 m"
+    }
+  },
+  "program": {
+    "floors": 1,
+    "overrides": {
+      "ruang-keluarga": {
+        "count": 1,
+        "dimensionsM": {
+          "widthM": 4,
+          "depthM": 4.5
+        }
+      },
+      "kt-utama": {
+        "count": 1,
+        "dimensionsM": {
+          "widthM": 3.5,
+          "depthM": 3.5
+        }
+      },
+      "kt-lain": {
+        "count": 1,
+        "dimensionsM": {
+          "widthM": 3,
+          "depthM": 3
+        }
+      },
+      "kamar-mandi": {
+        "count": 1
+      },
+      "ruang-makan": {
+        "count": 1
+      },
+      "dapur": {
+        "count": 1
+      },
+      "ruang-cuci": {
+        "count": 1
+      },
+      "teras": {
+        "count": 1
+      },
+      "carport-mobil": {
+        "count": 1
+      }
+    }
+  }
+}
