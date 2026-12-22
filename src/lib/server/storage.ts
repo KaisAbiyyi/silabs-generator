@@ -32,10 +32,35 @@ export class StorageError extends Error {
 
 export function isJsonPart(p: string): p is JsonPart { return Object.hasOwn(PARTS, p); }
 
+const RENAME_ATTEMPTS = 5;
+const RENAME_RETRY_CODES = new Set(['EPERM', 'EBUSY', 'EACCES']);
+
+function sleepSync(ms: number): void {
+	Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+// Windows refuses to replace a file while another process has it open; retry briefly.
+export function renameWithRetry(from: string, to: string, rename: (from: string, to: string) => void = fs.renameSync, sleep: (ms: number) => void = sleepSync): void {
+	for (let attempt = 1; ; attempt++) {
+		try {
+			rename(from, to);
+			return;
+		} catch (e) {
+			if (attempt >= RENAME_ATTEMPTS || !RENAME_RETRY_CODES.has((e as NodeJS.ErrnoException).code ?? '')) throw e;
+			sleep(20 * 2 ** (attempt - 1));
+		}
+	}
+}
+
 function writeAtomic(file: string, data: string | Buffer): void {
 	const tmp = `${file}.tmp`;
 	fs.writeFileSync(tmp, data);
-	fs.renameSync(tmp, file);
+	try {
+		renameWithRetry(tmp, file);
+	} catch (e) {
+		try { fs.rmSync(tmp); } catch { /* keep the original error */ }
+		throw e;
+	}
 }
 
 export function briefDir(root: string, id: string, mustExist = true): string {
