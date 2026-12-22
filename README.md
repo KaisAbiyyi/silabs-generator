@@ -29,11 +29,11 @@ node tooling/local-demo/launch.mjs
 2. **Di Mana Rumahmu?** — cari tempat (tekan **Enter**; tidak ada pencarian saat mengetik), taruh pin, gambar lahan atau isi ukuran, tandai sisi jalan, isi KDB/GSB (atau **Tidak tahu** → asumsi KDB 60 %, GSB depan 3 m). Tidak ada tombol GPS dan tidak ada citra satelit. Tahap ini bisa dilewati seluruhnya.
 3. **Ruang Apa Saja?** — daftar ruang usulan dengan ukuran S/M/L (*usulan*, boleh diubah), anggaran luas terhadap lahan, peringatan, dan hubungan antar-ruang.
 
-Lalu **Ringkasan**: tandai setiap butir *Benar / Perlu dibetulkan / Salah* (koreksi maks. 200 karakter), tekan **Mulai desain**. Aplikasi menampilkan kalimat untuk agent:
+Lalu **Ringkasan**: tandai sembilan bagian brief *Benar / Perlu dibetulkan / Salah* (koreksi maks. 200 karakter), tekan **Mulai desain**. Aplikasi menulis `design-brief.md` dan menampilkan kalimat untuk agent:
 
 > Panggil read_brief() lalu desain rumah sesuai brief.
 
-**Muat contoh** di beranda membuat brief baru dari salah satu dari lima persona (`demo-keluarga-muda`, `demo-multigenerasi`, `demo-pensiun`, `demo-usaha-rumah`, `demo-lewati-semua`). Jawabannya sudah terisi, tapi kamu tetap melewati setiap layar.
+**Muat contoh** di beranda membuat brief baru dari salah satu dari enam persona (`demo-keluarga-muda`, `demo-multigenerasi`, `demo-pensiun`, `demo-usaha-rumah`, `demo-lewati-semua`, `demo-cibodas`). Cibodas memuat cerita asli owner, fakta lahan tanpa peta, dan dimensi ruang pasti. Jawaban yang diketahui sudah terisi, tetapi kamu tetap melewati setiap layar.
 
 ## 3. Di mana file disimpan
 
@@ -43,7 +43,7 @@ Lalu **Ringkasan**: tandai setiap butir *Benar / Perlu dibetulkan / Salah* (kore
 | `SIBAMBO_ALLOW_ANY_DRIVE=1` | `<workspace>\outputs\silabs-briefs` |
 | `SILABS_BRIEF_ROOT=<folder>` | folder itu (di mode ketat, folder di `C:` ditolak) |
 
-Isi satu brief `b-YYYYMMDD-HHMMSS-xxxx\`: `brief.json`, `occupant-profile.json`, `site-context.json`, `site-snapshot.png`, `room-program.json`, `brief-summary.json`, dan `cache\` (respons sumber luar). `active.json` di folder induk menunjuk brief yang dibaca agent; hanya **Mulai desain** yang menulisnya.
+Isi satu brief `b-YYYYMMDD-HHMMSS-xxxx\`: `brief.json`, `occupant-profile.json`, `site-context.json`, `site-snapshot.png`, `room-program.json`, `owner-story.json`, `brief-summary.json`, `design-brief.md`, dan `cache\` (respons sumber luar). **Mulai desain** menulis narasi sebelum `active.json` di folder induk menunjuk brief yang dibaca agent melalui `read_brief('narrative')`.
 
 Dua tab pada brief yang sama: penulisan terakhir per bagian yang menang (tidak digabung).
 
