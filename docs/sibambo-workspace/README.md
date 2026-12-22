@@ -2,7 +2,7 @@
 
 This folder is a **remote copy** of the owner's local workspace docs, so that every implementer can read the plans from GitHub or from a `silabs-generator` checkout. The master copy lives in the owner's workspace (`D:\projects\sibambo\docs\`). When the two differ, the owner's copy wins, and the reviewer re-syncs this folder.
 
-**New umbrella plan (22 Dec 2026, PROPOSED, waiting for the owner):** [SIB-EDITOR-REMAKE-001 v1.1](implementation-plan/MASTER_IMPLEMENTATION_PLAN_2026-12-22_SIB-EDITOR-REMAKE-001_v1.1.md) rebuilds the Editor in 12 large packages, WP-21 to WP-32. The owner and Alvin implement most of it, Jarwo tests, Nazar does the UI. It absorbs WP-04 and WP-13 to WP-20 once approved. [Feature inventory](research/SKETCHUP_FEATURE_INVENTORY_2026-12-22_v2.0.csv).
+**New umbrella plan (22 Dec 2026, PROPOSED, waiting for the owner):** [SIB-EDITOR-REMAKE-001 v1.2](implementation-plan/MASTER_IMPLEMENTATION_PLAN_2026-12-22_SIB-EDITOR-REMAKE-001_v1.2.md) rebuilds the Editor in 13 large packages, WP-21 to WP-33 (WP-33: SILABS as one app with a live agent log). The owner and Alvin implement most of it, Jarwo tests, Nazar does the UI. It absorbs WP-04 and WP-13 to WP-20 once approved. [Feature inventory](research/SKETCHUP_FEATURE_INVENTORY_2026-12-22_v2.0.csv).
 
 **Start here:** open the prompt with your name.
 - [Jarwo](implementation-plan/HANDOFF_PROMPT_2026-12-22_SIB-EDITOR-REMAKE-001-JARWO-TEST_v1.0.md): testing every work package; replaces the 21 December prompt
