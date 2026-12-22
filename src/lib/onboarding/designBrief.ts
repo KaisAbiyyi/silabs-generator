@@ -67,7 +67,14 @@ function siteSection(site: SiteContext | null, story: OwnerStory | null): string
 	return bullets(lines) + (facts.length ? '\n\n**Catatan pemilik tentang lahan**\n' + bullets(facts) : '');
 }
 
-function programSection(program: RoomProgram | null): string {
+// Lot area from the owner's own measurements, only when both sides are known.
+function ownerLotAreaM2(story: OwnerStory | null): number | null {
+	if (story?.siteFacts.status !== 'answered') return null;
+	const { lotWidthM: w, lotDepthM: d } = story.siteFacts;
+	return w !== undefined && d !== undefined ? w * d : null;
+}
+
+function programSection(program: RoomProgram | null, story: OwnerStory | null): string {
 	if (!program) return '_Program ruang belum diketahui._';
 	const lines = ['| Ruang | Jumlah | Ukuran | Lantai | Catatan |', '| --- | --- | --- | --- | --- |'];
 	const size = { S: 'kecil', M: 'sedang', L: 'besar', custom: 'ukuran pasti' };
@@ -77,7 +84,11 @@ function programSection(program: RoomProgram | null): string {
 	}
 	const b = program.budget;
 	lines.push('', `Jumlah lantai: ${program.floors}`, `Ruang dalam ${fmt(b.interiorM2)} m² + sirkulasi ${fmt(b.circulationM2)} m² = ${fmt(b.totalM2)} m².`);
-	lines.push(b.status === 'unchecked' ? 'Anggaran luas belum dicek karena lahan belum diketahui.' : `Anggaran luas ${b.status === 'over' ? 'terlampaui' : 'terpenuhi'} (batas ${fmt(b.maxFloorAreaM2!)} m²${b.dependsOnAssumption ? ', asumsi' : ''}).`);
+	const ownerArea = ownerLotAreaM2(story);
+	const unchecked = ownerArea === null
+		? 'Anggaran luas belum dicek karena lahan belum diketahui.'
+		: `Anggaran luas belum dicek karena aturan bangunan belum diketahui; luas lahan menurut pemilik ${fmt(ownerArea)} m².`;
+	lines.push(b.status === 'unchecked' ? unchecked : `Anggaran luas ${b.status === 'over' ? 'terlampaui' : 'terpenuhi'} (batas ${fmt(b.maxFloorAreaM2!)} m²${b.dependsOnAssumption ? ', asumsi' : ''}).`);
 	for (const w of program.warnings) lines.push(w.detail);
 	return lines.join('\n');
 }
@@ -112,7 +123,7 @@ function unknowns({ profile, site, story, program }: Parts): string[] {
 	if (!program) rows.push('Program ruang belum diketahui.');
 	else {
 		rows.push(`Sirkulasi diasumsikan ${fmt(program.circulationFactor.value * 100)}%.`);
-		if (program.budget.status === 'unchecked') rows.push('Anggaran luas belum diketahui.');
+		if (program.budget.status === 'unchecked') rows.push(ownerLotAreaM2(story) === null ? 'Anggaran luas belum diketahui.' : 'Anggaran luas belum dicek terhadap aturan bangunan.');
 		if (program.budget.dependsOnAssumption) rows.push('Anggaran luas bergantung pada asumsi.');
 		for (const room of program.rooms.filter((r) => r.assumption)) rows.push(`${room.label}: usulan sementara.`);
 	}
@@ -128,7 +139,7 @@ export function briefSections(parts: Parts, texts = STORY_STAGES.map((stage) => 
 		...(program?.hardConstraints.map((c) => c.code === 'GROUND_FLOOR_BATH' ? 'Kamar mandi wajib di lantai dasar.' : 'Kamar tidur wajib di lantai dasar.') ?? [])
 	];
 	const corrections = summary?.items.filter((i) => i.rating === 'wrong' || i.rating === 'fix').map((i) => `- ${i.itemId.startsWith('sec-') ? SECTION_TITLES[Number(i.itemId.slice(4)) - 1] ?? i.text : i.text}: ${i.rating === 'wrong' ? 'Salah' : 'Perlu dibetulkan'}${i.rating === 'fix' && i.correction ? '\n' + quote(i.correction) : ''}`) ?? [];
-	return [storyBlocks.join('\n\n') || '_Pemilik tidak menulis cerita._', signals(atmosphere), signals(occupants), siteSection(site, story), programSection(program),
+	return [storyBlocks.join('\n\n') || '_Pemilik tidak menulis cerita._', signals(atmosphere), signals(occupants), siteSection(site, story), programSection(program, story),
 		bullets(program?.adjacency.filter((a) => a.confirmed).map((a) => `${a.aLabel} — ${a.bLabel}: ${LEVEL_LABEL[a.level]}`) ?? []),
 		constraints.length ? bullets(constraints) : '_Tidak ada._', corrections.join('\n') || '_Tidak ada koreksi._', bullets(unknowns(parts))];
 }

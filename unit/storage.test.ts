@@ -1,7 +1,7 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { activate, briefDir, createBrief, deleteBrief, readPart, readNarrative, StorageError, writePart, writeSnapshot } from '../src/lib/server/storage';
+import { activate, briefDir, createBrief, deleteBrief, readPart, readNarrative, renameWithRetry, StorageError, writePart, writeSnapshot } from '../src/lib/server/storage';
 import { buildProfile } from '../src/lib/onboarding/signals';
 import { buildProgram, makeRoom } from '../src/lib/onboarding/program';
 import { emptyStory, upsertEntry } from '../src/lib/onboarding/story';
@@ -130,5 +130,52 @@ describe('T4 story storage + program v1/v2 read compatibility', () => {
 
 		fs.writeFileSync(path.join(root, briefId, 'room-program.json'), JSON.stringify(v1, null, 2));
 		expect(readPart(root, briefId, 'program')).toEqual(v1);
+	});
+});
+
+describe('rename retry (Windows reader holds the target)', () => {
+	const fail = (code: string) => Object.assign(new Error(code), { code });
+	function run(errors: Error[]) {
+		let attempts = 0;
+		const slept: number[] = [];
+		let thrown: unknown;
+		try {
+			renameWithRetry('a', 'b', () => { const e = errors[attempts++]; if (e) throw e; }, (ms) => slept.push(ms));
+		} catch (e) { thrown = e; }
+		return { attempts, slept, thrown };
+	}
+	test('succeeds after 2 EPERM failures', () => {
+		expect(run([fail('EPERM'), fail('EPERM')])).toEqual({ attempts: 3, slept: [20, 40], thrown: undefined });
+	});
+	test('gives up after 5 attempts and throws the original error', () => {
+		const errors = ['EPERM', 'EBUSY', 'EACCES', 'EPERM', 'EBUSY', 'EPERM'].map(fail);
+		const r = run(errors);
+		expect(r.attempts).toBe(5);
+		expect(r.slept).toEqual([20, 40, 80, 160]);
+		expect(r.thrown).toBe(errors[4]);
+	});
+	test('ENOENT is not retried', () => {
+		const error = fail('ENOENT');
+		const r = run([error]);
+		expect(r).toMatchObject({ attempts: 1, slept: [] });
+		expect(r.thrown).toBe(error);
+	});
+	test('final failure through writePart leaves no .tmp and the target unchanged', () => {
+		const root = tempRoot('retry');
+		const { briefId } = createBrief(root);
+		const story = emptyStory(briefId, '2026-12-09T10:00:00+07:00');
+		writePart(root, briefId, 'story', story);
+		const file = path.join(root, briefId, 'owner-story.json');
+		const before = fs.readFileSync(file, 'utf8');
+		const error = fail('EPERM');
+		const spy = spyOn(fs, 'renameSync').mockImplementation(() => { throw error; });
+		try {
+			expect(() => writePart(root, briefId, 'story', upsertEntry(story, 'profil', 'Baru', '2026-12-09T10:00:00+07:00'))).toThrow(error);
+			expect(spy).toHaveBeenCalledTimes(5);
+		} finally {
+			spy.mockRestore();
+		}
+		expect(fs.readFileSync(file, 'utf8')).toBe(before);
+		expect(fs.existsSync(`${file}.tmp`)).toBe(false);
 	});
 });

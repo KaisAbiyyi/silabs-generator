@@ -49,3 +49,19 @@ test('T5f byte bound, Unicode-safe truncation, exactly one final newline', () =>
 	expect(md).not.toContain('�');
 	expect(md).toContain('…\n\n## 2.');
 });
+test('T5g owner-measured lot without a map: budget unchecked only for missing building rules', () => {
+	const md = compileDesignBrief(input);
+	expect(md).toContain('Anggaran luas belum dicek karena aturan bangunan belum diketahui; luas lahan menurut pemilik 96 m².');
+	expect(md).toContain('- Anggaran luas belum dicek terhadap aturan bangunan.');
+	expect(md).not.toContain('Anggaran luas belum diketahui.');
+	expect(md.slice(md.indexOf('## 2.'))).not.toMatch(/lahan belum diketahui/i);
+});
+test('T5h without both owner dimensions the old budget sentences stay', () => {
+	const { lotDepthM: _, ...widthOnly } = input.story!.siteFacts;
+	for (const story of [{ ...input.story!, siteFacts: widthOnly }, null]) {
+		const md = compileDesignBrief({ ...input, story });
+		expect(md).toContain('Anggaran luas belum dicek karena lahan belum diketahui.');
+		expect(md).toContain('- Anggaran luas belum diketahui.');
+		expect(md).not.toContain('menurut pemilik');
+	}
+});
