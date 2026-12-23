@@ -32,7 +32,7 @@ Target tercapai. Waktu mutlak bergantung pada kondisi laptop: tanggal 23 Desembe
 - J6: dokumen contoh tanpa tekstur menghasilkan file yang identik byte demi byte dengan versi sebelum perubahan.
 - File bertekstur: Rooms dan Benchmark membukanya dan menampilkan warna dasar. Editor lama membukanya baca-saja.
 - J7: rekaman sesi hanya berisi sidik SHA-256 gambar.
-- Tes `packages/bomc-document`: 57 lulus, 6 gagal di worktree ini karena repo tetangga dan fixture tidak ada di lokasi yang diharapkan. Bergantung pada CI.
+- Tes `packages/bomc-document`: 61 dari 63 lulus setelah repo tetangga dan fixture disiapkan, termasuk pembaca Rooms dan Benchmark. Dua sisanya tidak bisa dijalankan karena file ekspor PROJECT SBOOST 1 dan 2 tidak ada di komputer ini. CI pada PR ini tidak menjalankan paket itu.
 
 ## Penyimpangan dari rencana
 
