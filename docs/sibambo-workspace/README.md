@@ -4,7 +4,7 @@ This folder is a **remote copy** of the owner's local workspace docs, so that ev
 
 **Umbrella plan (22 Dec 2026, PROPOSED):** [SIB-EDITOR-REMAKE-001 v1.3](implementation-plan/MASTER_IMPLEMENTATION_PLAN_2026-12-22_SIB-EDITOR-REMAKE-001_v1.3.md). New in v1.3: the agent makes the floor plan, the owner edits it, the app builds a fast 3D without an agent, and "Percantik dengan AI" is optional. [Feature inventory](research/SKETCHUP_FEATURE_INVENTORY_2026-12-22_v2.0.csv).
 
-**Done, waiting for merge (23 Dec):** faster edits, `render_view` pictures for the agent and 13 textures. [Summary](implementation-summary/IMPLEMENTATION_SUMMARY_2026-12-23_SIB-AI-ENABLE-001_v1.0.md), [plan](implementation-plan/MASTER_IMPLEMENTATION_PLAN_2026-12-22_SIB-AI-ENABLE-001_v1.0.md). Alvin: do not build `render_view` or textures again.
+**Merged to the SE-05 branches (23 Dec):** faster edits, `render_view` pictures for the agent and 13 textures. [Summary](implementation-summary/IMPLEMENTATION_SUMMARY_2026-12-23_SIB-AI-ENABLE-001_v1.1.md), [plan](implementation-plan/MASTER_IMPLEMENTATION_PLAN_2026-12-22_SIB-AI-ENABLE-001_v1.0.md). Alvin: do not build `render_view` or textures again.
 
 **Start here:** open the prompt with your name.
 - [Jarwo](implementation-plan/HANDOFF_PROMPT_2026-12-22_SIB-EDITOR-REMAKE-001-JARWO-TEST_v1.0.md): testing every work package; replaces the 21 December prompt
