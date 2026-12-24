@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { createAgent, resolveAgentPaths, type AgentDependencies } from '../src/lib/server/agent';
+import { createServer, type AddressInfo } from 'node:net';
+import { createAgent, resolveAgentPaths, runCommand, tcp, type AgentDependencies } from '../src/lib/server/agent';
 
 const playground = 'D:\\projects\\sibambo\\playground';
 const briefRoot = 'D:\\projects\\sibambo\\outputs\\silabs-briefs';
@@ -60,6 +61,30 @@ describe('T7 agent status', () => {
 		expect(runCalls).toHaveLength(6);
 		expect(tcpCalls).toHaveLength(4);
 		expect(reads).toHaveLength(2);
+	});
+
+	test('a slow Claude command does not make an open port look closed', async () => {
+		const server = createServer().listen(0, '127.0.0.1');
+		await new Promise((resolve) => server.once('listening', resolve));
+		let ticks = 0;
+		const timer = setInterval(() => { ticks++; }, 20);
+		try {
+			const port = tcp((server.address() as AddressInfo).port, 200);
+			const command = await runCommand(process.execPath, ['-e', 'setTimeout(() => process.exit(3), 600)'],
+				{ encoding: 'utf8', timeout: 10_000 });
+			expect(command.status).toBe(3);
+			expect(ticks).toBeGreaterThan(5);
+			expect(await port).toBe(true);
+		} finally {
+			clearInterval(timer);
+			server.close();
+		}
+	});
+
+	test('command results keep output and report a missing program', async () => {
+		const options = { encoding: 'utf8', timeout: 10_000 } as const;
+		expect(await runCommand(process.execPath, ['-e', 'console.log("ok")'], options)).toEqual({ status: 0, stdout: 'ok\n' });
+		expect((await runCommand('sibambo-no-such-program', [], options)).status).toBeNull();
 	});
 
 	test('missing Claude and broken .mcp JSON both result in not ready', async () => {
