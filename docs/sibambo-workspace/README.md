@@ -1,6 +1,6 @@
 # Sibambo workspace docs: main project (SIB-EXP-ONBOARD-001)
 
-**24 Des — SIB-BOMC-UP-AXIS-001 v1.0 (FROZEN, menunggu persetujuan Kais):** [PLAN](implementation-plan/MASTER_IMPLEMENTATION_PLAN_2026-12-24_SIB-BOMC-UP-AXIS-001_v1.0.md): file buatan Editor berdiri tegak di Rooms, Benchmark, dan pembaca BOMC lain; file lama ikut tegak tanpa disimpan ulang. Tiga WP paralel (Editor, Rooms, Benchmark). Belum ada kode produk yang diubah.
+**24 Des — SIB-BOMC-UP-AXIS-001 v1.0 (selesai dikerjakan, tiga PR menunggu merge):** [review](implementation-review/IMPLEMENTATION_REVIEW_2026-12-24_SIB-BOMC-UP-AXIS-001_v1.0.md) · [summary](implementation-summary/IMPLEMENTATION_SUMMARY_2026-12-24_SIB-BOMC-UP-AXIS-001_v1.0.md) · [PLAN](implementation-plan/MASTER_IMPLEMENTATION_PLAN_2026-12-24_SIB-BOMC-UP-AXIS-001_v1.0.md): file buatan Editor berdiri tegak di Rooms, Benchmark, dan pembaca BOMC lain; file lama ikut tegak tanpa disimpan ulang. Tiga WP paralel (Editor, Rooms, Benchmark).
 
 This folder is a **remote copy** of the owner's local workspace docs, so that every implementer can read the plans from GitHub or from a `silabs-generator` checkout. The master copy lives in the owner's workspace (`D:\projects\sibambo\docs\`). When the two differ, the owner's copy wins, and the reviewer re-syncs this folder.
 
