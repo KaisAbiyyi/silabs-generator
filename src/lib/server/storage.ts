@@ -24,6 +24,8 @@ export const PARTS = {
 	summary: { file: 'brief-summary.json', schema: 'brief-summary-v1' }
 } as const satisfies Record<string, { file: string; schema: SchemaId }>;
 export type JsonPart = keyof typeof PARTS;
+/** The brief's house, written by modelStore. */
+export const MODEL_FILE = 'model.bomc';
 export const SNAPSHOT_FILE = 'site-snapshot.png';
 
 export class StorageError extends Error {
@@ -135,7 +137,7 @@ export function listBriefs(root: string) {
 	return fs.readdirSync(root)
 		.filter((n) => BRIEF_ID.test(n) && fs.statSync(path.join(root, n)).isDirectory())
 		.sort().reverse()
-		.map((id) => ({ briefId: id, active: id === active, parts: Object.fromEntries(Object.entries(PARTS).map(([k, v]) => [k, fs.existsSync(path.join(root, id, v.file))])) }));
+		.map((id) => ({ briefId: id, active: id === active, model: fs.existsSync(path.join(root, id, MODEL_FILE)), parts: Object.fromEntries(Object.entries(PARTS).map(([k, v]) => [k, fs.existsSync(path.join(root, id, v.file))])) }));
 }
 
 export function activeId(root: string): string | null {

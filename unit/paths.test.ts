@@ -1,18 +1,22 @@
 import { describe, expect, test } from 'bun:test';
-import { C_DRIVE_MESSAGE, DEFAULT_BRIEF_ROOT_WIN, resolveBriefRoot } from '../src/lib/server/paths';
+import { resolveBriefRoot } from '../src/lib/server/paths';
 
-describe('U3 D10 defaults and C: refusal', () => {
-	test('win32 strict default', () => {
-		expect(resolveBriefRoot({ env: {}, platform: 'win32', repoRoot: 'D:\\projects\\sibambo\\silabs-generator' })).toBe(DEFAULT_BRIEF_ROOT_WIN);
+const win = { platform: 'win32' as const, repoRoot: 'C:\\work\\silabs-generator' };
+const none = () => false;
+
+describe('U3 D9 brief folder', () => {
+	test('by default it is inside the repository, on any drive', () => {
+		expect(resolveBriefRoot({ ...win, env: {}, exists: none })).toBe('C:\\work\\silabs-generator\\.silabs\\briefs');
+		expect(resolveBriefRoot({ env: {}, platform: 'linux', repoRoot: '/home/u/silabs-generator', exists: none })).toBe('/home/u/silabs-generator/.silabs/briefs');
 	});
-	test('win32 strict + C: root throws', () => {
-		expect(() => resolveBriefRoot({ env: { SILABS_BRIEF_ROOT: 'C:\\x' }, platform: 'win32' })).toThrow(C_DRIVE_MESSAGE);
+	test('briefs that already exist beside the repository stay in use', () => {
+		const asked: string[] = [];
+		const found = (folder: string) => { asked.push(folder); return true; };
+		expect(resolveBriefRoot({ ...win, env: {}, exists: found })).toBe('C:\\work\\outputs\\silabs-briefs');
+		expect(asked).toEqual(['C:\\work\\outputs\\silabs-briefs']);
 	});
-	test('SIBAMBO_ALLOW_ANY_DRIVE=1: no throw, workspace default', () => {
-		expect(resolveBriefRoot({ env: { SILABS_BRIEF_ROOT: 'C:\\x', SIBAMBO_ALLOW_ANY_DRIVE: '1' }, platform: 'win32' })).toBe('C:\\x');
-		expect(resolveBriefRoot({ env: { SIBAMBO_ALLOW_ANY_DRIVE: '1' }, platform: 'win32', repoRoot: 'C:\\w\\silabs-generator' })).toBe('C:\\w\\outputs\\silabs-briefs');
-	});
-	test('non-Windows default under workspace', () => {
-		expect(resolveBriefRoot({ env: {}, platform: 'linux', repoRoot: '/home/u/ws/silabs-generator' })).toBe('/home/u/ws/outputs/silabs-briefs');
+	test('SILABS_BRIEF_ROOT wins and SILABS_DATA_ROOT moves the default', () => {
+		expect(resolveBriefRoot({ ...win, env: { SILABS_BRIEF_ROOT: 'D:\\briefs' }, exists: () => true })).toBe('D:\\briefs');
+		expect(resolveBriefRoot({ ...win, env: { SILABS_DATA_ROOT: 'D:\\data' }, exists: none })).toBe('D:\\data\\briefs');
 	});
 });

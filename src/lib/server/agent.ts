@@ -1,25 +1,26 @@
 import { execFile, spawn, type SpawnOptions } from 'node:child_process';
 import fs from 'node:fs';
-import { connect } from 'node:net';
 import path from 'node:path';
 import type { AgentId } from '../agents';
 import readyFixture from '../../../fixtures/agent/ready.json';
 import { LaunchError, safePath } from './launchScripts';
-import { briefRoot, C_DRIVE_MESSAGE, repoRoot, type RootOptions } from './paths';
+import { briefRoot } from './paths';
+import { SERVER_NAME } from './studio/register';
+import { globalServer, registerClient } from './studio/state';
 
 export interface AgentStatus {
 	agent: AgentId;
 	cli: { ok: boolean; version: string | null; path: string | null };
 	login: 'ok' | 'no' | 'unknown';
-	stack: boolean;
+	/** SILABS's MCP server is registered for this agent in the playground. */
 	linked: boolean;
 	ready: boolean;
 }
 
 // Fixed per-agent probes; the client only ever picks one of these keys.
-const PROBES: Record<AgentId, { command: string; loginArgs: string[]; mcpFile: string[] }> = {
-	'claude-code': { command: 'claude', loginArgs: ['auth', 'status'], mcpFile: ['.mcp.json'] },
-	antigravity: { command: 'agy', loginArgs: ['login', '--status'], mcpFile: ['.agents', 'mcp_config.json'] }
+const PROBES: Record<AgentId, { command: string; loginArgs: string[] }> = {
+	'claude-code': { command: 'claude', loginArgs: ['auth', 'status'] },
+	antigravity: { command: 'agy', loginArgs: ['login', '--status'] }
 };
 
 interface CommandResult {
@@ -30,23 +31,10 @@ interface CommandResult {
 export interface AgentDependencies {
 	run: (file: string, args: string[], options: { encoding: 'utf8'; timeout: number; shell?: boolean }) =>
 		CommandResult | Promise<CommandResult>;
-	tcp: (port: number, timeout: number) => Promise<boolean>;
-	readFile: (file: string) => string;
 	spawnConsole: (file: string, args: string[], options: SpawnOptions) => void | Promise<void>;
 }
 
-export function tcp(port: number, timeout: number): Promise<boolean> {
-	return new Promise((resolve) => {
-		const socket = connect({ host: '127.0.0.1', port });
-		const done = (open: boolean) => { socket.destroy(); resolve(open); };
-		socket.setTimeout(timeout);
-		socket.once('connect', () => done(true));
-		socket.once('timeout', () => done(false));
-		socket.once('error', () => done(false));
-	});
-}
-
-// Must stay asynchronous: a blocked event loop makes the parallel port checks time out and report a running Editor as off.
+// Must stay asynchronous: a CLI probe takes seconds and the event loop also serves the Studio tab.
 export function runCommand(...[file, args, options]: Parameters<AgentDependencies['run']>): Promise<CommandResult> {
 	return new Promise((resolve) => {
 		const child = execFile(file, args, options, (error, stdout) => {
@@ -67,8 +55,6 @@ const real: AgentDependencies = {
 			throw error;
 		}
 	},
-	tcp,
-	readFile: (file) => fs.readFileSync(file, 'utf8'),
 	spawnConsole: (file, args, options) => new Promise((resolve, reject) => {
 		const child = spawn(file, args, options);
 		child.once('error', reject);
@@ -77,31 +63,17 @@ const real: AgentDependencies = {
 	})
 };
 
-export function resolveAgentPaths(options: RootOptions = {}) {
-	const env = options.env ?? process.env;
-	const win = (options.platform ?? process.platform) === 'win32';
-	const paths = win ? path.win32 : path.posix;
-	const workspace = paths.dirname(paths.resolve(options.repoRoot ?? repoRoot()));
-	const strict = win && env.SIBAMBO_ALLOW_ANY_DRIVE !== '1';
-	const playground = paths.resolve(env.SILABS_PLAYGROUND ||
-		(strict ? 'D:\\projects\\sibambo\\playground' : paths.join(workspace, 'playground')));
-	const editorRoot = paths.resolve(env.SILABS_EDITOR_ROOT || paths.join(workspace, 'sibambo-editor'));
-	if (strict && [playground, editorRoot].some((folder) => /^c:/i.test(folder))) {
-		throw new Error(C_DRIVE_MESSAGE);
-	}
-	return { playground, editorRoot };
-}
-
 interface AgentOptions {
 	deps: AgentDependencies;
 	win: boolean;
-	playground: () => string;
-	briefRoot: () => string;
+	/** Writes the MCP registration; throws when the playground cannot be written. */
+	register: (agentId: AgentId) => void;
 	fixtureStatus?: (agentId: AgentId) => AgentStatus;
+	/** The server entry for Antigravity's own, computer-wide settings. */
+	server?: typeof globalServer;
 }
 
-export function createAgent({ deps, win, playground, briefRoot, fixtureStatus }: AgentOptions) {
-	const paths = win ? path.win32 : path.posix;
+export function createAgent({ deps, win, register, fixtureStatus, server = globalServer }: AgentOptions) {
 	const cache = new Map<AgentId, { until: number; result: Promise<AgentStatus> }>();
 
 	async function resolveCli(command: string): Promise<string | null> {
@@ -124,34 +96,25 @@ export function createAgent({ deps, win, playground, briefRoot, fixtureStatus }:
 		return deps.run(file, args, { encoding: 'utf8', timeout: 10000, shell: /\.cmd$/i.test(file) });
 	}
 
-	async function stackUp(): Promise<boolean> {
-		const ports = await Promise.all([deps.tcp(8765, 800), deps.tcp(5175, 800)]);
-		return ports.every(Boolean);
-	}
-
-	function mcpLinked(mcpFile: string[]): boolean {
+	function linked(agentId: AgentId): boolean {
 		try {
-			const config = JSON.parse(deps.readFile(paths.join(playground(), ...mcpFile)));
-			const linked = config?.mcpServers?.sibambo?.env?.SIBAMBO_BRIEF_ROOT;
-			if (typeof linked !== 'string' || !linked) return false;
-			const normalize = (folder: string) => win ? paths.resolve(folder).toLowerCase() : paths.resolve(folder);
-			return normalize(linked) === normalize(briefRoot());
-		} catch {
+			register(agentId);
+			return true;
+		} catch (error) {
+			console.warn(`[silabs-generator] registration for ${agentId} failed: ${error instanceof Error ? error.message : error}`);
 			return false;
 		}
 	}
 
 	async function probe(agentId: AgentId): Promise<AgentStatus> {
 		if (fixtureStatus) return fixtureStatus(agentId);
-		const { command, loginArgs, mcpFile } = PROBES[agentId];
-		const stackCheck = stackUp();
+		const { command, loginArgs } = PROBES[agentId];
 		const file = await resolveCli(command);
 		const version = file ? await cliVersion(file) : null;
 		const cli = { ok: version !== null, version, path: file };
 		const login = cli.ok && file ? await loggedIn(file, loginArgs) : 'no';
-		const linked = mcpLinked(mcpFile);
-		const stack = await stackCheck;
-		return { agent: agentId, cli, login, stack, linked, ready: cli.ok && login !== 'no' && stack && linked };
+		const registered = linked(agentId);
+		return { agent: agentId, cli, login, linked: registered, ready: cli.ok && login !== 'no' && registered };
 	}
 
 	function status(agentId: AgentId, fresh = false): Promise<AgentStatus> {
@@ -166,35 +129,48 @@ export function createAgent({ deps, win, playground, briefRoot, fixtureStatus }:
 		return entry.result;
 	}
 
-	return { status, spawnConsole: deps.spawnConsole };
+	/**
+	 * Adds SILABS to Antigravity's computer-wide MCP settings with its own command, for installations
+	 * that do not load the playground's file. Only ever done when the owner asks for it.
+	 */
+	async function linkGlobally(): Promise<boolean> {
+		const { cli } = await status('antigravity');
+		if (!cli.ok || !cli.path) return false;
+		const { command, args, env } = server();
+		const shell = /\.cmd$/i.test(cli.path);
+		const parts = ['mcp', 'add', ...Object.entries(env).flatMap(([key, value]) => ['--env', `${key}=${value}`]), SERVER_NAME, '--', command, ...args];
+		// cmd.exe joins the parts into one line, so a path with spaces needs its own quotes.
+		const quoted = shell ? parts.map((part) => (part.includes(' ') ? `"${part}"` : part)) : parts;
+		if (shell && /["%^&|<>!\r\n]/.test(parts.join(''))) return false;
+		return (await deps.run(cli.path, quoted, { encoding: 'utf8', timeout: 20000, shell })).status === 0;
+	}
+
+	return { status, linkGlobally, spawnConsole: deps.spawnConsole };
 }
 
 const fake = process.env.SILABS_FAKE_AGENT === '1';
 const fixture = readyFixture as AgentStatus;
 const fakeFile = (name: string) => path.join(briefRoot(), '.launch', name);
+const readFake = (name: string) => JSON.parse(fs.readFileSync(fakeFile(name), 'utf8')) as AgentStatus;
 
 export const agent = createAgent({
 	deps: fake ? {
-		...real,
-		run: () => { throw new Error('CLI probe is disabled in fake agent mode'); },
-		tcp: async () => { throw new Error('TCP probe is disabled in fake agent mode'); },
+		run: (file, args) => {
+			if (args[0] !== 'mcp') throw new Error('CLI probe is disabled in fake agent mode');
+			fs.mkdirSync(path.dirname(fakeFile('fake-link.json')), { recursive: true });
+			fs.writeFileSync(fakeFile('fake-link.json'), JSON.stringify({ file, args }), 'utf8');
+			return { status: 0 };
+		},
 		spawnConsole: (file, args, options) => fs.writeFileSync(
 			fakeFile('fake-spawn.json'), JSON.stringify({ file, args, options }), 'utf8'
 		)
 	} : real,
 	win: process.platform === 'win32',
-	playground: () => resolveAgentPaths().playground,
-	briefRoot,
+	register: registerClient,
 	fixtureStatus: fake ? (agentId) => ({
-		...(fs.existsSync(fakeFile('fake-status.json'))
-			? JSON.parse(real.readFile(fakeFile('fake-status.json'))) as AgentStatus
-			: fixture),
+		...(fs.existsSync(fakeFile('fake-status.json')) ? readFake('fake-status.json') : fixture),
 		agent: agentId
 	}) : undefined
 });
 
 export const agentSupportsConsole = process.platform === 'win32' || fake;
-export const agentPaths = fake ? () => ({
-	playground: 'D:\\projects\\sibambo\\playground',
-	editorRoot: 'D:\\projects\\sibambo\\sibambo-editor'
-}) : resolveAgentPaths;

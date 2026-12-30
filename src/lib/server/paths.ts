@@ -1,10 +1,7 @@
-// Brief root resolution (plan D10, C-STO).
+// Where SILABS keeps its data (plan D9). Every default is inside the repository.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-
-export const DEFAULT_BRIEF_ROOT_WIN = 'D:\\projects\\sibambo\\outputs\\silabs-briefs';
-export const C_DRIVE_MESSAGE = 'Brief root must not be on C: — set SIBAMBO_ALLOW_ANY_DRIVE=1 on a machine where this rule does not apply';
 
 /** Repository root of silabs-generator: walk up from this module (works in dev and in build/). */
 export function repoRoot(): string {
@@ -21,33 +18,40 @@ export function repoRoot(): string {
 	return process.cwd();
 }
 
+/** SILABS's own data (run file, recordings, and by default briefs and the agent's playground). */
+export function dataRoot(env: Record<string, string | undefined> = process.env, repo = repoRoot()): string {
+	return path.resolve(env.SILABS_DATA_ROOT || path.join(repo, '.silabs'));
+}
+
+/** The folder the design agent is started in; its MCP registration lives there. */
+export function playgroundRoot(env: Record<string, string | undefined> = process.env, repo = repoRoot()): string {
+	return path.resolve(env.SILABS_PLAYGROUND || path.join(dataRoot(env, repo), 'playground'));
+}
+
 export interface RootOptions {
 	env?: Record<string, string | undefined>;
 	platform?: NodeJS.Platform;
-	/** repository root of silabs-generator; workspace = its parent */
+	/** repository root of silabs-generator */
 	repoRoot?: string;
+	exists?: (folder: string) => boolean;
 }
 
+/**
+ * SILABS_BRIEF_ROOT, else the folder earlier installations used beside the repository (only when it is
+ * already there, so existing briefs stay where they are), else `.silabs/briefs` inside the repository.
+ */
 export function resolveBriefRoot(opts: RootOptions = {}): string {
 	const env = opts.env ?? process.env;
-	const platform = opts.platform ?? process.platform;
-	const repo = opts.repoRoot ?? repoRoot();
-	const anyDrive = env.SIBAMBO_ALLOW_ANY_DRIVE === '1';
-	const win = platform === 'win32';
-	let root: string;
-	if (env.SILABS_BRIEF_ROOT) root = env.SILABS_BRIEF_ROOT;
-	else if (win && !anyDrive) root = DEFAULT_BRIEF_ROOT_WIN;
-	else if (win) root = path.win32.join(path.win32.dirname(path.win32.resolve(repo)), 'outputs', 'silabs-briefs');
-	else root = path.posix.join(path.posix.dirname(path.posix.resolve(repo)), 'outputs', 'silabs-briefs');
-	if (win) {
-		root = path.win32.resolve(root);
-		if (!anyDrive && /^c:/i.test(root)) throw new Error(C_DRIVE_MESSAGE);
-	}
-	return root;
+	const paths = (opts.platform ?? process.platform) === 'win32' ? path.win32 : path.posix;
+	const repo = paths.resolve(opts.repoRoot ?? repoRoot());
+	if (env.SILABS_BRIEF_ROOT) return paths.resolve(env.SILABS_BRIEF_ROOT);
+	const earlier = paths.join(paths.dirname(repo), 'outputs', 'silabs-briefs');
+	if ((opts.exists ?? fs.existsSync)(earlier)) return earlier;
+	return paths.join(paths.resolve(env.SILABS_DATA_ROOT || paths.join(repo, '.silabs')), 'briefs');
 }
 
 let cached: string | null = null;
-/** Resolved once at server start (hooks.server.ts init); a bad root stops the server. */
+/** Resolved once at server start (hooks.server.ts init). */
 export function briefRoot(): string {
 	if (cached === null) cached = resolveBriefRoot();
 	return cached;

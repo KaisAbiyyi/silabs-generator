@@ -4,20 +4,29 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite dev --host 127.0.0.1 --port 5176",
+    "dev": "vite dev",
     "build": "vite build",
-    "preview": "vite preview --host 127.0.0.1 --port 5176",
+    "start": "bun scripts/start.mjs",
+    "preview": "vite preview --host 127.0.0.1",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "test": "bun test ./unit",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "validators": "bun scripts/generate-arch-validators.ts --write"
   },
   "dependencies": {
+    "@jsquash/png": "3.1.1",
+    "@jsquash/webp": "1.5.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@turf/area": "7",
     "ajv": "8",
+    "fflate": "~0.8.2",
+    "manifold-3d": "3.5.5",
     "maplibre-gl": "5",
     "suncalc": "1",
     "terra-draw": "1",
-    "terra-draw-maplibre-gl-adapter": "1"
+    "terra-draw-maplibre-gl-adapter": "1",
+    "three": "^0.184.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@lucide/svelte": "^1.25.0",
@@ -29,11 +38,13 @@
     "@types/bun": "^1.4.5",
     "@types/node": "^25",
     "@types/suncalc": "^1.9.2",
+    "@types/three": "^0.184.1",
     "bits-ui": "^2.16.3",
     "svelte": "^5.56.2",
     "svelte-check": "^4.6.0",
     "tailwindcss": "^4.3.3",
     "typescript": "^6.0.3",
     "vite": "^8.0.16"
-  }
+  },
+  "license": "GPL-3.0-only"
 }

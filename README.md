@@ -1,61 +1,103 @@
-# silabs-generator — Onboarding SILABS (prototype lokal)
+# SILABS: dari cerita rumah ke model 3D
 
-Aplikasi web lokal yang menanyakan cerita rumah impianmu dalam tiga tahap, lalu menyimpan jawabannya sebagai **brief** (file JSON) di komputer ini. Agent desain (Claude Code, Codex, Antigravity) membaca brief itu lewat tool MCP `read_brief` setelah kamu menekan **Mulai desain** dan memilih agent.
+Aplikasi web lokal. Kamu menjawab tiga tahap pertanyaan tentang rumah impianmu, menekan **Mulai desain**, memilih **Claude Code** atau **Antigravity**, lalu melihat rumahnya dibangun dalam 3D di tab SILABS yang sama. Semua yang dibutuhkan ada di repo ini.
 
-> **Batas yang jujur.** Ini prototype dengan **data contoh** (`dataClass: "dummy"`). Claude Code atau Antigravity menjalankan desain di terminalnya sendiri setelah kamu memilihnya di **Mulai desain**. Peta memakai tile OpenStreetMap; pencarian lokasi, data sekitar, iklim, ketinggian, dan risiko diambil oleh server lokal (bukan browser). Batas lahan yang digambar **bukan batas kavling resmi**, dan angka risiko bersifat **indikatif, bukan kajian risiko resmi**.
+> **Batas yang jujur.** Ini prototype dengan **data contoh** (`dataClass: "dummy"`). Agent desain berjalan di jendela terminalnya sendiri dan memakai akunmu di layanan itu. Peta memakai tile OpenStreetMap; pencarian lokasi, data sekitar, iklim, ketinggian, dan risiko diambil oleh server lokal (bukan browser). Batas lahan yang digambar **bukan batas kavling resmi**, dan angka risiko bersifat **indikatif, bukan kajian risiko resmi**.
 
 ## 1. Menyalakan
 
-Butuh [Bun](https://bun.sh) 1.4+ dan internet (untuk tile peta dan data lokasi).
+Yang perlu dipasang:
 
-```powershell
-cd D:\projects\sibambo\silabs-generator
+- [Bun](https://bun.sh) 1.4 atau lebih baru.
+- [Claude Code](https://claude.com/claude-code) (perintah `claude`) atau [Antigravity](https://antigravity.google) (perintah `agy`), sudah login.
+- Internet, untuk tile peta dan data lokasi.
+
+```sh
+git clone https://github.com/KaisAbiyyi/silabs-generator.git
+cd silabs-generator
 bun install
 bun run dev
 ```
 
-Buka `http://127.0.0.1:5176`.
+Buka `http://127.0.0.1:5176`. Server hanya mendengarkan di komputer ini.
 
-Untuk memakai Execute di Windows, pasang [Claude Code](https://claude.com/claude-code) atau [Antigravity](https://antigravity.google) (perintah `agy`), lalu buka **Siapkan agent dan Editor** di beranda dan pilih agent-nya. Jika perlu, tekan **Login** dan **Nyalakan Editor**, lalu **Periksa lagi**. Aplikasi memeriksa agent yang dipilih, login, port relay dan Editor, serta kecocokan folder brief di konfigurasi MCP (`.mcp.json` untuk Claude Code, `.agents\mcp_config.json` untuk Antigravity, keduanya di folder playground).
+Jika port 5176 terpakai, pilih port lain dengan `SILABS_PORT` (PowerShell: `$env:SILABS_PORT=5190; bun run dev`).
 
-Untuk menjalankan launcher secara manual, arahkan ke folder brief yang dipakai aplikasi (lihat juga `sibambo-editor/tooling/local-demo/README.md` §2a):
+Untuk menjalankan versi build: `bun run build`, lalu `bun run start`.
 
-```powershell
-cd D:\projects\sibambo\sibambo-editor
-node tooling/local-demo/launch.mjs --brief-root "D:\projects\sibambo\outputs\silabs-briefs"
+Membuka terminal agent secara otomatis baru didukung di **Windows**. Di sistem lain, jalankan agent sendiri (lihat §5).
+
+## 2. Dari cerita sampai model
+
+1. **Cerita Rumahmu**: siapa yang tinggal, kebiasaan, suasana, prioritas. Jalur cepat ±12 layar; "Ceritakan lebih banyak" membuka sisa pertanyaan. Semua pertanyaan boleh dilewati; jawaban yang dilewati disimpan sebagai `skipped`, tidak diisi tebakan.
+2. **Di Mana Rumahmu?**: cari tempat (tekan **Enter**; tidak ada pencarian saat mengetik), taruh pin, gambar lahan atau isi ukuran, tandai sisi jalan, isi KDB/GSB (atau **Tidak tahu**, maka dipakai asumsi KDB 60 % dan GSB depan 3 m). Tidak ada tombol GPS dan tidak ada citra satelit. Tahap ini bisa dilewati.
+3. **Ruang Apa Saja?**: daftar ruang usulan dengan ukuran S/M/L (boleh diubah), anggaran luas terhadap lahan, peringatan, dan hubungan antar-ruang.
+4. **Ringkasan**: tandai bagian brief *Benar / Perlu dibetulkan / Salah*, lalu **Mulai desain** dan pilih agent.
+5. **Studio** terbuka, lalu membuka agent di terminal baru. Saat pertama kali, agent bisa bertanya apakah folder itu dipercaya: jawab ya, dan izinkan server MCP `silabs`.
+
+**Muat contoh** di beranda membuat brief baru dari salah satu persona (`demo-keluarga-muda`, `demo-multigenerasi`, `demo-pensiun`, `demo-usaha-rumah`, `demo-lewati-semua`, `demo-cibodas`). Kamu tetap melewati setiap layar.
+
+Di beranda, **0 · Siapkan agent desain** memeriksa apakah agent terpasang, sudah login, dan sambungannya siap. Sambungan ke Studio ditulis otomatis; tidak ada yang perlu disetel.
+
+## 3. Studio
+
+| Tombol | Fungsi |
+|---|---|
+| **Simpan** | menulis `model.bomc` ke folder brief. Tidak ada simpan otomatis; browser memperingatkan jika kamu keluar sebelum menyimpan. |
+| **Unduh .bomc** / **Buka .bomc** | salinan model ke komputer, atau membuka file lain. File yang tidak bisa diubah ditampilkan untuk dilihat saja. |
+| **Denah** | denah 2D per lantai dari model yang sama, bisa diunduh sebagai SVG. |
+| **Pas layar** | mengembalikan kamera ke seluruh model. Putar, geser, dan zoom dengan mouse atau sentuhan. |
+| **Jeda agent** | menolak perubahan dari agent sampai dilanjutkan. Membaca tetap boleh. |
+
+Panel kanan menampilkan sambungan dan aktivitas agent. Obrolan dengan agent tetap ada di terminalnya. Hanya satu tab yang melayani agent: tab terbaru mengambil alih, dan tab lama bisa mengambilnya kembali dengan **Pakai tab ini**. Studio harus tetap terbuka selama agent bekerja.
+
+## 4. Di mana file disimpan
+
+Semua di dalam `.silabs/` pada folder repo (tidak ikut git):
+
+| Folder | Isi |
+|---|---|
+| `.silabs/briefs/` | satu folder per brief `b-YYYYMMDD-HHMMSS-xxxx`: jawaban, `design-brief.md`, `model.bomc`, cache sumber luar; `active.json` menunjuk brief yang dibaca agent |
+| `.silabs/playground/` | folder kerja agent, berisi pengaturan MCP yang ditulis SILABS |
+| `.silabs/sessions/` | rekaman panggilan tool agent (tanpa rahasia; gambar hanya disimpan sidik jarinya) |
+| `.silabs/run/` | alamat server dan kunci sementara untuk proses MCP; jangan dibagikan |
+
+Jika sudah ada folder `outputs/silabs-briefs` di samping repo (instalasi lama), brief tetap disimpan di sana. `SILABS_BRIEF_ROOT`, `SILABS_PLAYGROUND`, dan `SILABS_DATA_ROOT` memindahkan folder-folder ini.
+
+Di beranda, **Hapus brief** menghapus folder brief beserta modelnya. Brief lain tidak tersentuh.
+
+## 5. Menjalankan agent sendiri
+
+Buka Studio, lalu buka terminal di `.silabs/playground`, jalankan `claude` atau `agy`, dan ketik:
+
+> Pakai MCP server silabs. Panggil read_brief('narrative') lalu desain rumah sesuai brief.
+
+Pengaturan untuk dua agent itu ditulis saat kamu membuka **Siapkan** atau menekan **Mulai desain**. Agent lain yang mendukung MCP (stdio) bisa disambungkan sendiri:
+
+```json
+{
+  "mcpServers": {
+    "silabs": {
+      "command": "node",
+      "args": ["<folder SILABS>/scripts/silabs-mcp.mjs"],
+      "env": { "SILABS_RUN_FILE": "<folder SILABS>/.silabs/run/server.json" }
+    }
+  }
+}
 ```
 
-Jika checkout berupa worktree atau repo tidak berdampingan, atur `SILABS_EDITOR_ROOT` dan `SILABS_PLAYGROUND` ke folder Editor dan playground yang dipakai launcher sebelum menjalankan SILABS.
+## 6. Kalau ada masalah
 
-## 2. Tiga tahap
-
-1. **Cerita Rumahmu** — siapa yang tinggal, kebiasaan, suasana, prioritas. Jalur cepat ±12 layar; "Ceritakan lebih banyak" membuka sisa pertanyaan. Semua pertanyaan boleh dilewati; jawaban yang dilewati disimpan sebagai `skipped`, tidak diisi tebakan.
-2. **Di Mana Rumahmu?** — cari tempat (tekan **Enter**; tidak ada pencarian saat mengetik), taruh pin, gambar lahan atau isi ukuran, tandai sisi jalan, isi KDB/GSB (atau **Tidak tahu** → asumsi KDB 60 %, GSB depan 3 m). Tidak ada tombol GPS dan tidak ada citra satelit. Tahap ini bisa dilewati seluruhnya.
-3. **Ruang Apa Saja?** — daftar ruang usulan dengan ukuran S/M/L (*usulan*, boleh diubah), anggaran luas terhadap lahan, peringatan, dan hubungan antar-ruang.
-
-Lalu **Ringkasan**: tandai sembilan bagian brief *Benar / Perlu dibetulkan / Salah* (koreksi maks. 200 karakter), lalu tekan **Mulai desain** dan pilih **Claude Code** atau **Antigravity**. Aplikasi menulis `design-brief.md` dan mengaktifkan brief, lalu Execute membuka agent yang dipilih di terminal baru jika semua cek siap. Jika diarahkan ke **Siapkan**, selesaikan cek lalu tekan **Mulai desain sekarang**. Satu jendela = satu sesi agent.
-
-Untuk Codex atau agent lain, buka **Pakai agent lain (Codex / Antigravity)**, salin kalimatnya, lalu gunakan di agent yang sudah tersambung ke Sibambo. Pilihan ini juga tersedia jika pembukaan terminal otomatis tidak didukung.
-
-**Muat contoh** di beranda membuat brief baru dari salah satu dari enam persona (`demo-keluarga-muda`, `demo-multigenerasi`, `demo-pensiun`, `demo-usaha-rumah`, `demo-lewati-semua`, `demo-cibodas`). Cibodas memuat cerita asli owner, fakta lahan tanpa peta, dan dimensi ruang pasti. Jawaban yang diketahui sudah terisi, tetapi kamu tetap melewati setiap layar.
-
-## 3. Di mana file disimpan
-
-| Kondisi | Folder brief |
+| Gejala | Yang dilakukan |
 |---|---|
-| Windows (default, aturan mesin owner) | `D:\projects\sibambo\outputs\silabs-briefs` |
-| `SIBAMBO_ALLOW_ANY_DRIVE=1` | `<workspace>\outputs\silabs-briefs` |
-| `SILABS_BRIEF_ROOT=<folder>` | folder itu (di mode ketat, folder di `C:` ditolak) |
+| Agent bilang `EDITOR_OFFLINE` | buka Studio untuk brief itu dan biarkan tabnya terbuka |
+| Agent bilang `SERVICE_OFFLINE` | nyalakan SILABS (`bun run dev`) dan buka halamannya sekali |
+| Agent tidak melihat server `silabs` | tekan **Periksa lagi** di **Siapkan**, lalu mulai ulang agent dari folder playground |
+| Antigravity tetap tidak melihat server `silabs` | **Siapkan → Antigravity → Pasang sambungan cadangan**, tutup terminalnya, lalu mulai lagi. Ini menambah `silabs` ke pengaturan Antigravity seluruh komputer; hapus dengan `agy mcp remove silabs` |
+| "Path folder mengandung karakter yang tidak didukung" | pindahkan repo ke folder dengan nama ASCII tanpa `& % ^ ! " < > |` |
+| Port 5176 terpakai | set `SILABS_PORT` |
 
-Isi satu brief `b-YYYYMMDD-HHMMSS-xxxx\`: `brief.json`, `occupant-profile.json`, `site-context.json`, `site-snapshot.png`, `room-program.json`, `owner-story.json`, `brief-summary.json`, `design-brief.md`, dan `cache\` (respons sumber luar). **Mulai desain** menulis narasi sebelum `active.json` di folder induk menunjuk brief yang dibaca agent melalui `read_brief('narrative')`.
-
-Dua tab pada brief yang sama: penulisan terakhir per bagian yang menang (tidak digabung).
-
-## 4. Menghapus
-
-Di beranda, **Hapus brief** → konfirmasi "Hapus semua jawaban brief ini dari komputer?". Folder brief dihapus; kalau brief itu aktif, `active.json` ikut dihapus. Brief lain tidak tersentuh.
-
-## 5. Sumber luar dan aturan pemakaiannya
+## 7. Sumber luar dan aturan pemakaiannya
 
 | Sumber | Dipakai untuk | Aturan |
 |---|---|---|
@@ -68,28 +110,31 @@ Di beranda, **Hapus brief** → konfirmasi "Hapus semua jawaban brief ini dari k
 
 Status sumber ada di `src/lib/server/sources.json`.
 
-## 6. Tes otomatis
+## 8. Tes otomatis
 
-```powershell
+```sh
 bun test ./unit
-node node_modules/@playwright/test/cli.js test
 bun run check
+bunx playwright install chromium   # sekali saja
+bun run e2e
 ```
 
-Playwright menjalankan server dengan `SILABS_OFFLINE_FIXTURES=1` (semua sumber luar dari `fixtures/external/`) dan tile tiruan, jadi tidak ada request ke internet. Playwright memakai status tiruan dan merekam panggilan spawn tanpa membuka terminal atau Claude Code. Brief tes ditulis ke `.e2e-briefs/`.
+Playwright menjalankan server sendiri di port 5176 (atau `SILABS_PORT`) dengan sumber luar dari `fixtures/external/`, agent tiruan, dan data tes di `.e2e-briefs/` serta `.e2e-data/`. `SILABS_E2E_BUILD=1` menjalankan tes yang sama pada versi build. Tidak ada tes yang memanggil Claude Code, Antigravity, atau LLM mana pun: rantai agent diuji dengan klien MCP berskrip (`tests/agent.spec.ts`).
 
-## 7. User Test Card
+## 9. User Test Card
 
-**Yang berubah.** Aplikasi onboarding baru (tiga tahap + ringkasan) yang menulis brief ke `D:\projects\sibambo\outputs\silabs-briefs`, dan tool MCP `read_brief` di add-on Builder yang membacanya. Launcher Editor kini juga mendaftarkan Antigravity.
+**Yang berubah.** SILABS berjalan sendiri: viewer 3D, simpan/buka model, server MCP `silabs`, dan peluncuran agent ada di repo ini.
 
-**Cara mulai.** Nyalakan aplikasi (§1) dan launcher Editor. Di playground, buka agent pilihanmu (Claude Code, Codex, atau Antigravity) yang tersambung ke server `sibambo`.
+**Cara mulai.** `bun install`, `bun run dev`, isi brief (atau **Muat contoh**), lalu **Mulai desain** dan pilih agent.
 
 **Yang dilihat.**
-- M1: jalur cepat dengan tempat yang kamu kenal; apakah setiap layar jelas, dan berapa lama (target ≤ 4 menit).
-- M2: minta agent membaca brief dan mengusulkan denah; apakah ia memanggil `read_brief` dan menyebut asumsi serta label risiko.
-- M3: tampilan semua tahap dan enam ilustrasi pasangan gambar di tahap 1.
-- M4: peta dengan data langsung untuk dua lokasi; pencarian, gambar lahan, dan ringkasan jalan tanpa pesan pembatasan.
+- Apakah agent terbuka sekali saja, membaca brief, dan memakai server `silabs`.
+- Apakah rumah muncul dan berubah di Studio saat agent bekerja; apakah nama aktivitasnya bisa dimengerti.
+- **Simpan**, tutup tab, buka lagi: apakah model yang sama muncul.
+- **Denah**, **Jeda agent**, dan tampilan di layar sempit.
 
-**Ide (tidak mengikat).** Coba persona `demo-lewati-semua` (semua dilewati), lahan hook dengan dua sisi jalan, atau KDB yang membuat program ruang kelebihan.
+**Cara lapor.** Sebutkan **brief id** (`b-…`) dan kirim rekaman sesi dari `.silabs/sessions/` yang bersangkutan.
 
-**Cara lapor.** Sebutkan **brief id** (`b-…`, tampil di panel akhir dan di beranda) dan **session id** dari `D:\projects\sibambo\outputs\mcp-sessions\` untuk sesi agent yang bersangkutan.
+## Lisensi
+
+GPL-3.0-only (lihat `LICENSE`). Asal engine 3D: [`docs/ENGINE_ORIGIN.md`](docs/ENGINE_ORIGIN.md).
