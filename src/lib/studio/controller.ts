@@ -49,6 +49,17 @@ const EMPTY_SCENE = { meshes: [], groups: [], edgeSets: [], solidEdgeSets: [], t
 const EMPTY_BOUNDS = { min: { x: -5, y: 0, z: -5 }, max: { x: 5, y: 3, z: 5 } };
 const DISPLAY = { faceStyle: 'shaded-textures' as const, effects: { xray: false, ambientOcclusion: false } };
 
+/**
+ * The engine's focusBounds stands well back (it suits drawing). Studio only looks at the house, so it
+ * frames a box of the same centre at this fraction of the size.
+ */
+const FRAME = 0.65;
+function framed(bounds: typeof EMPTY_BOUNDS): typeof EMPTY_BOUNDS {
+	const axis = (name: 'x' | 'y' | 'z', side: -1 | 1) =>
+		(bounds.min[name] + bounds.max[name]) / 2 + side * ((bounds.max[name] - bounds.min[name]) / 2) * FRAME;
+	return { min: { x: axis('x', -1), y: axis('y', -1), z: axis('z', -1) }, max: { x: axis('x', 1), y: axis('y', 1), z: axis('z', 1) } };
+}
+
 const message = (cause: unknown, fallback: string) => (cause instanceof Error && cause.message ? cause.message : fallback);
 
 export class StudioController {
@@ -213,7 +224,7 @@ export class StudioController {
 		const bounds = checkpoint.snapshot.graph.meshes.length ? projected.bounds : EMPTY_BOUNDS;
 		viewport.setAuthoringBounds(bounds);
 		viewport.setDomainOverlay('editor-authoring-content', projected.group);
-		if (focus) viewport.focusBounds(bounds);
+		if (focus) viewport.focusBounds(framed(bounds));
 		return bounds;
 	}
 
@@ -226,7 +237,8 @@ export class StudioController {
 		try {
 			modules = (modelMetadata(graph).arch?.modules ?? []).map((entry) => ({ id: entry.module.moduleId, name: entry.module.name ?? entry.module.moduleId }));
 		} catch { /* a document without readable architecture has no floor plans */ }
-		return { name: graph.name || 'Model', revision: checkpoint.snapshot.revision, unsaved: this.fromFile || changed, stored: !this.fromFile && saved !== null, modules };
+		const name = graph.name && graph.name !== 'Untitled' ? graph.name : 'Model rumah';
+		return { name, revision: checkpoint.snapshot.revision, unsaved: this.fromFile || changed, stored: !this.fromFile && saved !== null, modules };
 	}
 
 	/** Applies an acknowledged result and reports whether the viewport actually shows it. */
@@ -319,7 +331,7 @@ export class StudioController {
 		if (!this.viewport) return;
 		if (this.state.kind === 'authoring') {
 			this.viewport.setAuthoringBounds(this.bounds);
-			this.viewport.focusBounds(this.bounds);
+			this.viewport.focusBounds(framed(this.bounds));
 		} else {
 			this.viewport.fit();
 			this.viewport.levelCamera();

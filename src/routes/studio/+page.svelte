@@ -1,13 +1,14 @@
 <script lang="ts">
 	// Studio: the house in 3D, and what the design agent is doing to it (plan D10-D12).
 	import { onMount } from 'svelte';
-	import { beforeNavigate } from '$app/navigation';
+	import { beforeNavigate, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { AGENT_LABELS, isAgentId } from '$lib/agents';
 	import { briefIdFromUrl } from '$lib/client/draft.svelte';
 	import FloorPlanPanel from '$lib/engine/agent/FloorPlanPanel.svelte';
 	import { browserDeps } from '$lib/studio/browser';
 	import { StudioController, type StudioState } from '$lib/studio/controller';
+	import { StudioLink, type ServerActivity } from '$lib/studio/link';
 	import StudioPanel from '$lib/studio/StudioPanel.svelte';
 	import type { Connection, StudioActivity } from '$lib/studio/types';
 
@@ -19,22 +20,37 @@
 	let fileInput: HTMLInputElement;
 	let studio = $state.raw<StudioState | null>(null);
 	let controller: StudioController | null = null;
+	let link: StudioLink | null = null;
 	let connection = $state<Connection>('connecting');
+	let serverActivity = $state.raw<ServerActivity[]>([]);
 	let showPlan = $state(false);
 	let showPanel = $state(false);
 
 	const ready = $derived(studio?.phase === 'ready');
 	const editable = $derived(ready && studio?.kind === 'authoring');
-	const activity = $derived<StudioActivity[]>((studio?.agent?.activity ?? [])
-		.map((item, index) => ({ key: `${item.at}-${index}`, at: item.at, tool: item.tool, outcome: item.outcome, code: item.code }))
-		.reverse());
+	// Tool calls the tab ran, and the ones the server answered itself, newest first.
+	const activity = $derived<StudioActivity[]>([
+		...(studio?.agent?.activity ?? []).map((item, index) => ({ key: `tab-${item.at}-${index}`, at: item.at, tool: item.tool, outcome: item.outcome, code: item.code })),
+		...serverActivity.map((item, index) => ({ key: `server-${item.at}-${index}`, at: item.at, tool: item.tool, outcome: item.ok ? 'ok' as const : 'rejected' as const, code: null }))
+	].sort((a, b) => b.at - a.at));
 
 	onMount(() => {
 		if (!briefId) return;
-		const current = new StudioController(browserDeps(host, briefId, page.data.agentToken), (next) => (studio = next));
+		const token = () => page.data.agentToken as string;
+		const current = new StudioController(browserDeps(host, briefId, token), (next) => (studio = next));
+		const tab = new StudioLink({
+			handle: (call) => current.handleAgentCall(call),
+			changed: (next) => (connection = next),
+			activity: (item) => (serverActivity = [...serverActivity, item].slice(-50)),
+			token,
+			refreshToken: invalidateAll
+		});
 		controller = current;
-		void current.start();
-		return () => { controller = null; current.dispose(); };
+		link = tab;
+		// The agent may call only after there is a document to answer from.
+		let closed = false;
+		void current.start().then(() => { if (!closed) tab.connect(); });
+		return () => { closed = true; controller = null; link = null; tab.dispose(); current.dispose(); };
 	});
 
 	beforeNavigate((navigation) => {
@@ -108,7 +124,7 @@
 				{activity}
 				paused={studio?.agent?.paused ?? false}
 				onPause={(paused) => controller?.setPaused(paused)}
-				onTakeOver={() => {}}
+				onTakeOver={() => link?.connect()}
 				onDenah={editable ? () => { showPlan = true; showPanel = false; } : null}
 			/>
 		</aside>
@@ -154,6 +170,12 @@
 		.studio-toggle { display: inline-flex; }
 		.studio-side { position: absolute; top: 0; right: 0; bottom: 0; z-index: 30; width: min(320px, 90%); box-shadow: 0 12px 32px rgba(29, 31, 36, .18); display: none; }
 		.studio-side.open { display: block; }
+	}
+
+	@media (max-width: 599px) {
+		.studio-actions { display: grid; width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+		.studio-btn { min-height: 36px; padding: 0 .25rem; font-size: 13px; white-space: nowrap; }
+		.studio-head .studio-btn:first-child { width: auto; padding: 0 .6rem; }
 	}
 
 	.studio :global(.mcp-error) { color: var(--color-danger); overflow-wrap: anywhere; }

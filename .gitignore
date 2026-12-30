@@ -4,3 +4,5 @@ build
 .e2e-briefs
 test-results
 playwright-report
+.silabs
+.e2e-data

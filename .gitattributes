@@ -1,0 +1,4 @@
+# Guide text and the MCP script are read as they are: keep LF on every checkout.
+src/lib/server/studio/guide/*.md text eol=lf
+scripts/*.mjs text eol=lf
+src/lib/server/studio/*.mjs text eol=lf

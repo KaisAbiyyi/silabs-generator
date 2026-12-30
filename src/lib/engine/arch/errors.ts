@@ -59,9 +59,9 @@ export const AGENT_ERROR_CATALOGUE: Readonly<Record<string, { retryable: boolean
 	NO_EDITABLE_DOCUMENT: { retryable: false, nextAction: 'Stop and ask the owner to create or open a model in authoring mode.' },
 	PAUSED_BY_OWNER: { retryable: false, nextAction: 'The owner paused agent writes. Stop and tell the owner; reads still work.' },
 	LEASE_HELD: { retryable: true, nextAction: 'Another agent is writing. Retry after detail.retryAfterMs.' },
-	EDITOR_OFFLINE: { retryable: true, nextAction: 'Ask the owner to open the Editor and press Hubungkan agent.' },
+	EDITOR_OFFLINE: { retryable: true, nextAction: 'Ask the owner to open the Studio page in SILABS and keep that tab open.' },
 	EDITOR_TIMEOUT: { retryable: true, nextAction: 'The Editor may still finish; call describe_scene before retrying.' },
-	SERVICE_OFFLINE: { retryable: true, nextAction: 'Ask the owner to run node tooling/local-demo/launch.mjs.' },
+	SERVICE_OFFLINE: { retryable: true, nextAction: 'Ask the owner to start SILABS (bun run dev in the SILABS folder) and open Studio.' },
 	VIEW_UNAVAILABLE: { retryable: false, nextAction: 'Nothing was changed. Continue with get_floor_plan and describe_element, and tell the owner that pictures are unavailable.' },
 	EDITOR_RENDER_FAILED: { retryable: false, nextAction: 'The change WAS committed. Do not repeat it; call describe_scene, then tell the owner.' }
 };

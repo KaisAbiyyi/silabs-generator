@@ -21,6 +21,11 @@ export function repoRoot(): string {
 	return process.cwd();
 }
 
+/** SILABS's own data (run file, recordings, and by default briefs and the agent's playground). */
+export function dataRoot(env: Record<string, string | undefined> = process.env, repo = repoRoot()): string {
+	return path.resolve(env.SILABS_DATA_ROOT || path.join(repo, '.silabs'));
+}
+
 export interface RootOptions {
 	env?: Record<string, string | undefined>;
 	platform?: NodeJS.Platform;
