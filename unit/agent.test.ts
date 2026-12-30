@@ -36,8 +36,9 @@ describe('T7 agent status', () => {
 		const [cli, loggedIn, relay, editor, linked] = [1, 2, 4, 8, 16].map((flag) => Boolean(mask & flag));
 		test('CLI=' + cli + ', login=' + loggedIn + ', relay=' + relay + ', Editor=' + editor + ', linked=' + linked, async () => {
 			const { agent } = makeAgent({ cli, loggedIn, relay, editor, linked });
-			expect(await agent.status()).toEqual({
-				claude: { ok: cli, path: exe, version: cli ? '2.1.337 (Claude Code)' : null },
+			expect(await agent.status('claude-code')).toEqual({
+				agent: 'claude-code',
+				cli: { ok: cli, path: exe, version: cli ? '2.1.337 (Claude Code)' : null },
 				login: cli && loggedIn ? 'ok' : 'no',
 				stack: relay && editor,
 				linked,
@@ -48,8 +49,8 @@ describe('T7 agent status', () => {
 
 	test('uses the exact probes, caches repeated reads, and refreshes on demand', async () => {
 		const { agent, runCalls, tcpCalls, reads } = makeAgent();
-		await agent.status();
-		await agent.status();
+		await agent.status('claude-code');
+		await agent.status('claude-code');
 		expect(runCalls).toEqual([
 			['where.exe', ['claude'], { encoding: 'utf8', timeout: 5000 }],
 			[exe, ['--version'], { encoding: 'utf8', timeout: 10000, shell: false }],
@@ -57,10 +58,38 @@ describe('T7 agent status', () => {
 		]);
 		expect(tcpCalls).toEqual([[8765, 800], [5175, 800]]);
 		expect(reads).toEqual([playground + '\\.mcp.json']);
-		await agent.status(true);
+		await agent.status('claude-code', true);
 		expect(runCalls).toHaveLength(6);
 		expect(tcpCalls).toHaveLength(4);
 		expect(reads).toHaveLength(2);
+	});
+
+	test('antigravity uses its own exact probes, login exit code and MCP file', async () => {
+		const { agent, runCalls, reads } = makeAgent();
+		expect(await agent.status('antigravity')).toMatchObject({ agent: 'antigravity', login: 'ok', linked: true, ready: true });
+		expect(runCalls).toEqual([
+			['where.exe', ['agy'], { encoding: 'utf8', timeout: 5000 }],
+			[exe, ['--version'], { encoding: 'utf8', timeout: 10000, shell: false }],
+			[exe, ['login', '--status'], { encoding: 'utf8', timeout: 10000, shell: false }]
+		]);
+		expect(reads).toEqual([playground + '\\.agents\\mcp_config.json']);
+		expect(await makeAgent({ loggedIn: false }).agent.status('antigravity')).toMatchObject({ login: 'no', ready: false });
+	});
+
+	test('each agent has its own cache and reads only its own MCP file', async () => {
+		const { deps, runCalls, reads } = makeAgent();
+		deps.readFile = (file) => {
+			reads.push(file);
+			const root = file.endsWith('mcp_config.json') ? briefRoot : 'D:\\other-briefs';
+			return JSON.stringify({ mcpServers: { sibambo: { env: { SIBAMBO_BRIEF_ROOT: root } } } });
+		};
+		const agent = createAgent({ deps, win: true, playground: () => playground, briefRoot: () => briefRoot });
+		expect(await agent.status('claude-code')).toMatchObject({ agent: 'claude-code', linked: false });
+		expect(await agent.status('antigravity')).toMatchObject({ agent: 'antigravity', linked: true });
+		expect(await agent.status('claude-code')).toMatchObject({ agent: 'claude-code', linked: false });
+		expect(await agent.status('antigravity')).toMatchObject({ agent: 'antigravity', linked: true });
+		expect(runCalls).toHaveLength(6);
+		expect(reads).toEqual([playground + '\\.mcp.json', playground + '\\.agents\\mcp_config.json']);
 	});
 
 	test('a slow Claude command does not make an open port look closed', async () => {
@@ -92,8 +121,8 @@ describe('T7 agent status', () => {
 		deps.run = () => ({ status: 1, stdout: '' });
 		deps.readFile = () => '{broken';
 		const agent = createAgent({ deps, win: true, playground: () => playground, briefRoot: () => briefRoot });
-		expect(await agent.status()).toEqual({
-			claude: { ok: false, path: null, version: null }, login: 'no', stack: true, linked: false, ready: false
+		expect(await agent.status('claude-code')).toEqual({
+			agent: 'claude-code', cli: { ok: false, path: null, version: null }, login: 'no', stack: true, linked: false, ready: false
 		});
 	});
 

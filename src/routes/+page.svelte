@@ -3,6 +3,7 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { getAgentStatus } from '$lib/client/agent';
+	import { DEFAULT_AGENT } from '$lib/agents';
 	import { api, saveDraft } from '$lib/client/draft.svelte';
 	import { PERSONA_IDS } from '$lib/onboarding/personas';
 
@@ -19,7 +20,7 @@
 
 	onMount(() => {
 		void refresh().catch((e) => { error = String(e); });
-		void getAgentStatus(page.data.agentToken)
+		void getAgentStatus(page.data.agentToken, DEFAULT_AGENT)
 			.then((status) => { agentReady = status.ready; })
 			.catch(() => { agentReady = false; });
 	});
@@ -57,7 +58,7 @@
 
 	<a class="card flex items-center gap-3 p-4" href="/siapkan">
 		<span aria-hidden="true" class="h-3 w-3 rounded-full {agentReady === null ? 'bg-[#cfcfc6]' : agentReady ? 'bg-[var(--color-accent)]' : 'bg-[var(--color-error)]'}"></span>
-		<span class="font-semibold">0 · Siapkan Claude Code dan Editor</span>
+		<span class="font-semibold">0 · Siapkan agent dan Editor</span>
 		<span class="text-sm">{agentReady === null ? 'Memeriksa…' : agentReady ? 'Siap' : 'Belum siap'}</span>
 	</a>
 

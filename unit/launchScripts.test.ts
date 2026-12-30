@@ -44,6 +44,26 @@ describe('T8 atomic ASCII launch scripts', () => {
 		expect([...captured.keys()]).toEqual([start]);
 	});
 
+	test('antigravity run and login scripts are byte-exact and never skip permissions', () => {
+		const scripts = createLaunchScripts(root);
+		const agy = 'D:\\tools\\Anti Gravity\\agy.exe';
+		const run = scripts.runAntigravity(id, playground, agy);
+		const login = scripts.loginAntigravity(agy);
+		expect(run).toBe(path.join(root, '.launch', 'run-antigravity-' + id + '.cmd'));
+		expect(login).toBe(path.join(root, '.launch', 'login-antigravity.cmd'));
+		const expected = (lines: string[]) => Buffer.from([...lines, ''].join('\r\n'), 'ascii');
+		expect(fs.readFileSync(run)).toEqual(expected([
+			'@echo off', 'chcp 65001 >nul', 'title SILABS - Antigravity',
+			'cd /d "D:\\Sibambo Projects\\playground"',
+			'"D:\\tools\\Anti Gravity\\agy.exe" -i "Baca brief SILABS dengan read_brief(\'narrative\'), lalu ikuti read_guide(\'design-process\') sampai rumahnya selesai di Editor Sibambo."'
+		]));
+		expect(fs.readFileSync(login)).toEqual(expected([
+			'@echo off', 'title Login Antigravity', '"D:\\tools\\Anti Gravity\\agy.exe" login', 'pause'
+		]));
+		expect(fs.readFileSync(run, 'ascii') + fs.readFileSync(login, 'ascii')).not.toContain('--dangerously');
+		expect(() => scripts.runAntigravity('../escape', playground, agy)).toThrow(LaunchError);
+	});
+
 	for (const invalid of ['D:\\try&again', 'D:\\caf\u00e9', 'D:\\%TEMP%', 'D:\\line\nbreak']) {
 		test('rejects ' + JSON.stringify(invalid) + ' and writes nothing', () => {
 			expect(() => safePath(invalid)).toThrow(new LaunchError(422, 'Path folder mengandung karakter yang tidak didukung'));

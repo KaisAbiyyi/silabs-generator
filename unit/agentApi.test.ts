@@ -17,11 +17,12 @@ function mock(options: { active?: string; ready?: boolean; supported?: boolean; 
 	const spawn: Parameters<AgentDependencies['spawnConsole']>[] = [];
 	const writes: string[] = [];
 	const probes: (boolean | undefined)[] = [];
+	const agents: string[] = [];
 	const api = createAgentApi({
 		token,
 		supported: options.supported ?? true,
 		agent: {
-			status: async (fresh) => { probes.push(fresh); return status; },
+			status: async (agentId, fresh) => { probes.push(fresh); agents.push(agentId); return { ...status, agent: agentId }; },
 			spawnConsole: (...args) => { spawn.push(args); }
 		},
 		root: () => root,
@@ -34,11 +35,11 @@ function mock(options: { active?: string; ready?: boolean; supported?: boolean; 
 			remove: () => {}
 		})
 	});
-	return { api, status, spawn, writes, probes };
+	return { api, status, spawn, writes, probes, agents };
 }
 
-function request(action: string, headers: Record<string, string> = { 'x-silabs-token': token, origin }, briefId = id) {
-	return new Request(origin + '/api/agent/' + action, { method: 'POST', headers, body: JSON.stringify({ briefId }) });
+function request(action: string, headers: Record<string, string> = { 'x-silabs-token': token, origin }, briefId = id, agent?: unknown) {
+	return new Request(origin + '/api/agent/' + action, { method: 'POST', headers, body: JSON.stringify({ briefId, agent }) });
 }
 
 describe('T9 token, origin, active brief and readiness gates', () => {
@@ -98,6 +99,36 @@ describe('T9 token, origin, active brief and readiness gates', () => {
 		expect(await result.json()).toEqual(status);
 		expect(probes).toEqual([true]);
 	});
+});
+
+describe('agent choice', () => {
+	const headers = { 'x-silabs-token': token, origin };
+
+	test('a missing agent means claude-code; antigravity gets its own probe and scripts', async () => {
+		const { api, spawn, agents } = mock();
+		expect((await api('launch', request('launch'))).status).toBe(202);
+		expect((await api('launch', request('launch', headers, id, 'antigravity'))).status).toBe(202);
+		expect((await api('login', request('login', headers, id, 'antigravity'))).status).toBe(202);
+		expect((await api('login', request('login'))).status).toBe(202);
+		expect(await (await api('status', request('status', headers, id, 'antigravity'))).json())
+			.toMatchObject({ agent: 'antigravity' });
+		expect(agents).toEqual(['claude-code', 'antigravity', 'antigravity', 'claude-code', 'antigravity']);
+		expect(spawn.map(([, args]) => path.basename(args[1]))).toEqual([
+			'run-claude-' + id + '.cmd', 'run-antigravity-' + id + '.cmd', 'login-antigravity.cmd', 'login.cmd'
+		]);
+	});
+
+	for (const bad of ['codex', 'constructor', '', null, 7]) {
+		test('unknown agent ' + JSON.stringify(bad) + ' returns 400 before any probe or spawn', async () => {
+			const { api, spawn, writes, probes } = mock();
+			for (const action of ['status', 'login', 'launch'] as const) {
+				const result = await api(action, request(action, headers, id, bad));
+				expect(result.status).toBe(400);
+				expect(await result.json()).toEqual({ error: 'Agent tidak dikenal.' });
+			}
+			expect([spawn, writes, probes]).toEqual([[], [], []]);
+		});
+	}
 });
 
 test('T10 start-editor with both ports open returns 409 without a spawn', async () => {

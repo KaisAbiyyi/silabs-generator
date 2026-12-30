@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { json } from '@sveltejs/kit';
+import { AGENT_LABELS, DEFAULT_AGENT, isAgentId, type AgentId } from '../agents';
 import { agent, agentPaths, agentSupportsConsole } from './agent';
 import { createLaunchScripts, LaunchError } from './launchScripts';
 import { briefRoot } from './paths';
@@ -29,9 +30,17 @@ export function createAgentApi(options: ApiOptions) {
 		if (request.method !== 'POST' || request.headers.get('x-silabs-token') !== options.token ||
 			!origins.has(request.headers.get('origin') ?? '')) return problem('Akses ditolak.', 403);
 
+		// start-editor does not depend on an agent; every other action takes one of the fixed ids.
+		const body = action === 'start-editor' ? null : await request.json().catch(() => null);
+		let agentId: AgentId = DEFAULT_AGENT;
+		if (body?.agent !== undefined) {
+			if (!isAgentId(body.agent)) return problem('Agent tidak dikenal.', 400);
+			agentId = body.agent;
+		}
+
 		if (action === 'status') {
 			const fresh = new URL(request.url).searchParams.get('fresh') === '1';
-			return json(await options.agent.status(fresh));
+			return json(await options.agent.status(agentId, fresh));
 		}
 		if (!options.supported) return problem(unavailable, 501);
 
@@ -39,29 +48,32 @@ export function createAgentApi(options: ApiOptions) {
 		const scripts = options.scripts(root);
 		let id: string | undefined;
 		if (action === 'launch') {
-			const body = await request.json().catch(() => null);
 			if (typeof body?.briefId !== 'string' || !BRIEF_ID.test(body.briefId)) {
 				return problem('Brief tidak valid.', 400);
 			}
 			id = body.briefId;
 			if (options.activeId(root) !== id) return problem('Brief ini belum aktif.', 409);
 		}
-		const status = await options.agent.status(action === 'start-editor');
+		const status = await options.agent.status(agentId, action === 'start-editor');
 		try {
 			const { playground, editorRoot } = options.paths();
 			let script: string;
 			let cwd = playground;
 			if (action === 'launch') {
 				if (options.activeId(root) !== id) return problem('Brief ini belum aktif.', 409);
-				if (!status.ready || !status.claude.path) return json(status, { status: 412 });
-				script = scripts.runClaude(id!, playground, status.claude.path);
+				if (!status.ready || !status.cli.path) return json(status, { status: 412 });
+				script = agentId === 'antigravity'
+					? scripts.runAntigravity(id!, playground, status.cli.path)
+					: scripts.runClaude(id!, playground, status.cli.path);
 			} else if (action === 'start-editor') {
 				if (status.stack) return problem('Editor sudah menyala.', 409);
 				script = scripts.startEditor(editorRoot);
 				cwd = editorRoot;
 			} else {
-				if (!status.claude.ok || !status.claude.path) return problem('Pasang Claude Code terlebih dahulu.', 412);
-				script = scripts.login(status.claude.path);
+				if (!status.cli.ok || !status.cli.path) return problem(`Pasang ${AGENT_LABELS[agentId]} terlebih dahulu.`, 412);
+				script = agentId === 'antigravity'
+					? scripts.loginAntigravity(status.cli.path)
+					: scripts.login(status.cli.path);
 			}
 			await options.agent.spawnConsole('cmd.exe', ['/k', script], {
 				cwd, detached: true, stdio: 'ignore', windowsHide: false

@@ -17,6 +17,7 @@ test('E4 demo-keluarga-muda end-to-end → activate → files exist', async ({ p
 	await firstItem.getByRole('textbox').fill('x'.repeat(250));
 	await expect(firstItem.getByRole('textbox')).toHaveValue('x'.repeat(200));
 	await page.getByRole('button', { name: 'Mulai desain' }).click();
+	await page.getByRole('menuitem', { name: 'Claude Code' }).click();
 	const alternative = page.getByText('Pakai agent lain (Codex / Antigravity)', { exact: true });
 	await expect(page.getByTestId('agent-line')).toBeHidden();
 	await alternative.click();
@@ -70,6 +71,7 @@ test('Cibodas persona retains original story, site facts and exact rooms through
 	await page.waitForURL(/\/ringkasan\?brief=/);
 	await expect(page.locator('[data-item]')).toHaveCount(9);
 	await page.getByRole('button', { name: 'Mulai desain' }).click();
+	await page.getByRole('menuitem', { name: 'Claude Code' }).click();
 	await page.getByText('Pakai agent lain (Codex / Antigravity)', { exact: true }).click();
 	await expect(page.getByTestId('agent-line')).toBeVisible();
 	expect(readJson(id, 'owner-story.json').entries).toEqual(cibodas.story.entries);
