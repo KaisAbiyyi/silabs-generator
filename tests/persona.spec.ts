@@ -18,11 +18,13 @@ test('E4 demo-keluarga-muda end-to-end → activate → files exist', async ({ p
 	await expect(firstItem.getByRole('textbox')).toHaveValue('x'.repeat(200));
 	await page.getByRole('button', { name: 'Mulai desain' }).click();
 	await page.getByRole('menuitem', { name: 'Claude Code' }).click();
-	const alternative = page.getByText('Pakai agent lain (Codex / Antigravity)', { exact: true });
+	// Studio takes over; the sentence for an agent started by hand is on Siapkan.
+	await expect(page.getByTestId('launch-notice')).toHaveAttribute('data-phase', 'started');
+	await gotoReady(page, `/siapkan?next=launch&agent=claude-code&brief=${id}`);
 	await expect(page.getByTestId('agent-line')).toBeHidden();
-	await alternative.click();
+	await page.getByText('Jalankan agent sendiri', { exact: true }).click();
 	await expect(page.getByTestId('agent-line')).toBeVisible();
-	await expect(page.getByTestId('agent-line')).toHaveText('Panggil read_brief() lalu desain rumah sesuai brief.');
+	await expect(page.getByTestId('agent-line')).toHaveText("Pakai MCP server silabs. Panggil read_brief('narrative') lalu desain rumah sesuai brief.");
 
 	const active = JSON.parse(fs.readFileSync(path.join(BRIEF_ROOT, 'active.json'), 'utf8'));
 	expect(active.briefId).toBe(id);
@@ -72,8 +74,7 @@ test('Cibodas persona retains original story, site facts and exact rooms through
 	await expect(page.locator('[data-item]')).toHaveCount(9);
 	await page.getByRole('button', { name: 'Mulai desain' }).click();
 	await page.getByRole('menuitem', { name: 'Claude Code' }).click();
-	await page.getByText('Pakai agent lain (Codex / Antigravity)', { exact: true }).click();
-	await expect(page.getByTestId('agent-line')).toBeVisible();
+	await expect(page).toHaveURL('/studio?brief=' + id);
 	expect(readJson(id, 'owner-story.json').entries).toEqual(cibodas.story.entries);
 	expect(readJson(id, 'owner-story.json').siteFacts).toEqual(cibodas.story.siteFacts);
 	const md = fs.readFileSync(path.join(BRIEF_ROOT, id, 'design-brief.md'), 'utf8');

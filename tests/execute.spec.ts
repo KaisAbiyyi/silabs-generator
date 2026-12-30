@@ -51,6 +51,10 @@ for (const { label, script, registration } of [
 	// Studio is open and connected, and ?launch is gone, before the agent is started.
 	await expect(page.getByTestId('launch-notice')).toContainText(label + ' dibuka di jendela terminal baru.');
 	await expect(page).toHaveURL('/studio?brief=' + id);
+	await page.screenshot({ path: 'test-results/studio-empty-desktop.png' });
+	await page.setViewportSize({ width: 375, height: 740 });
+	await page.screenshot({ path: 'test-results/studio-empty-375.png' });
+	await page.setViewportSize({ width: 1280, height: 720 });
 	expect(atLaunch?.activeId).toBe(id);
 	expect(atLaunch?.narrative.startsWith('# Brief desain')).toBe(true);
 	expect(atLaunch?.page.endsWith('/studio?brief=' + id)).toBe(true);
