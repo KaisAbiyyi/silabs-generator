@@ -1,11 +1,11 @@
-import { OrthographicCamera, PerspectiveCamera, Scene, Vector3 } from 'three';
+import { MOUSE, OrthographicCamera, PerspectiveCamera, Scene, Vector3 } from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import type { SceneProfile } from '../contracts';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { applyNavigationShortcutToControls, cameraPresetPose, groundedCameraPose, middleMouseAction, orbitControlsMouseAction, ORBIT_RADIANS_PER_PIXEL, uprightCameraUp, type CameraPreset, type CameraPresetBounds } from './camera-navigation.js';
+import { applyNavigationShortcutToControls, cameraPresetPose, groundedCameraPose, middleMouseAction, orbitControlsMouseAction, ORBIT_RADIANS_PER_PIXEL, uprightCameraUp, type CameraPreset, type CameraPresetBounds, type NavigationTool } from './camera-navigation.js';
 import { DEFAULT_DISPLAY_STATE, displayStateFromLegacyMode, legacyViewModeFromDisplayState, normalizeDisplayState, type DisplayState, type ViewMode } from './material-state.js';
 import { addRendererSceneLighting, applyRendererColorDefaults, SIBAMBO_CAMERA_DEFAULTS } from './renderer-defaults.js';
 import { createViewerRenderer, isWebGlRenderer, type RendererBackendName, type ViewerRenderer } from './renderer-backend.js';
@@ -51,6 +51,9 @@ export class ViewportRendererHost {
 	private clipBounds: CameraPresetBounds | null = null;
 	get supportsAmbientOcclusion() { return isWebGlRenderer(this.renderer); }
 	get layoutSize() { return { width: this.host.clientWidth, height: this.host.clientHeight }; }
+
+	/** Told when a keyboard shortcut changes the left-drag tool. */
+	onNavigationTool: ((tool: NavigationTool) => void) | undefined;
 
 	private constructor(
 		private readonly host: HTMLElement,
@@ -369,7 +372,9 @@ export class ViewportRendererHost {
 		const target = event.target as HTMLElement | null;
 		const canHandle = !target?.closest('input, textarea, select, [contenteditable="true"]')
 			&& (document.activeElement === this.canvas || this.host.contains(target));
-		applyNavigationShortcutToControls(event, this.controls, canHandle);
+		if (applyNavigationShortcutToControls(event, this.controls, canHandle)) {
+			this.onNavigationTool?.(this.controls.mouseButtons.LEFT === MOUSE.PAN ? 'pan' : 'orbit');
+		}
 	};
 }
 

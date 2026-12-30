@@ -5,6 +5,7 @@
 	import { AGENT_IDS, AGENT_INSTALL_URLS, AGENT_LABELS, DEFAULT_AGENT, isAgentId, type AgentId } from '$lib/agents';
 	import { getAgentStatus, loginAgent, type AgentStatus } from '$lib/client/agent';
 	import AgentFallback from '$lib/client/AgentFallback.svelte';
+	import LinkAntigravity from '$lib/client/LinkAntigravity.svelte';
 	import { briefIdFromUrl } from '$lib/client/draft.svelte';
 
 	const briefId = $derived(page.url.searchParams.get('next') === 'launch' ? briefIdFromUrl(page.url) : null);
@@ -99,6 +100,12 @@
 					<p>Sudah disiapkan otomatis</p>
 				{:else}
 					<p class="text-[var(--color-error)]">Pengaturan agent di folder playground tidak bisa ditulis. Periksa file .mcp.json atau .agents/mcp_config.json di sana, lalu tekan Periksa lagi.</p>
+				{/if}
+				{#if agent === 'antigravity' && status.cli.ok}
+					<details class="mt-2">
+						<summary class="cursor-pointer py-2 text-sm font-medium text-[var(--color-accent)]">Antigravity bilang server silabs tidak ditemukan?</summary>
+						<LinkAntigravity />
+					</details>
 				{/if}
 			</li>
 		</ul>

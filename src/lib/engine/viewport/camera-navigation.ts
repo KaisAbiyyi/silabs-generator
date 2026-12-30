@@ -101,12 +101,14 @@ export function applyNavigationShortcutToControls(
 export function resolvePointerNavigationAction(
 	activeButtons: ReadonlySet<number>,
 	shiftKey: boolean,
-	activeTool: NavigationTool
+	activeTool: NavigationTool,
+	/** What a middle drag does; Shift gives the other one. */
+	middleTool: NavigationTool = 'orbit'
 ): CameraNavigationAction {
 	const isMiddle = activeButtons.has(1);
 	const isLeftAndMiddle = activeButtons.has(0) && isMiddle;
-	if (isLeftAndMiddle || (isMiddle && shiftKey)) return 'pan';
-	if (isMiddle) return 'orbit';
+	if (isLeftAndMiddle) return 'pan';
+	if (isMiddle) return shiftKey === (middleTool === 'orbit') ? 'pan' : 'orbit';
 	if (activeButtons.has(0)) return activeTool;
 	return null;
 }

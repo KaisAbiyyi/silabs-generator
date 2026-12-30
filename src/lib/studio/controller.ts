@@ -11,10 +11,12 @@ import { projectAuthoringScene } from '../engine/authoring/scene';
 import { BomcDocument } from '../engine/bomc-document/document';
 import { BomcWriter } from '../engine/bomc-document/writer';
 import type { AdaptedBomcResult } from '../engine/e4-import/types';
+import type { NavigationTool } from '../engine/viewport/camera-navigation';
 import type { PreparedSceneViewport, PreparedSceneViewportInput } from '../engine/viewport';
 
 export type StudioViewport = Pick<PreparedSceneViewport,
 	'setOrbitControlsEnabled' | 'setDisplayState' | 'setAuthoringBounds' | 'setDomainOverlay' |
+	'setNavigationTools' | 'setOnNavigationTool' | 'setNavigationAxesVisible' |
 	'focusBounds' | 'setOnReady' | 'setScene' | 'fit' | 'levelCamera' | 'dispose'>;
 
 export type StudioDeps = {
@@ -43,6 +45,9 @@ export type StudioState = Readonly<{
 	notice: string;
 	modules: readonly { id: string; name: string }[];
 	agent: AgentHostState | null;
+	/** What a left drag does. A middle drag always moves the view. */
+	tool: NavigationTool;
+	axes: boolean;
 }>;
 
 const EMPTY_SCENE = { meshes: [], groups: [], edgeSets: [], solidEdgeSets: [], totalUnits: 0, totalTriangles: 0, totalVertices: 0 };
@@ -65,7 +70,7 @@ const message = (cause: unknown, fallback: string) => (cause instanceof Error &&
 export class StudioController {
 	state: StudioState = Object.freeze({
 		phase: 'starting', kind: 'none', name: '', revision: null, unsaved: false, stored: false, busy: '',
-		recovering: false, error: '', notice: '', modules: [], agent: null
+		recovering: false, error: '', notice: '', modules: [], agent: null, tool: 'orbit', axes: true
 	});
 
 	private client: AuthoringClient | null = null;
@@ -167,6 +172,7 @@ export class StudioController {
 			this.release();
 			this.client = client;
 			this.viewport = mounted.viewport;
+			this.applyView(mounted.viewport);
 			this.removeViewport = mounted.remove;
 			this.checkpoint = checkpoint;
 			this.bounds = bounds;
@@ -203,6 +209,7 @@ export class StudioController {
 		if (request !== this.generation || this.disposed) { mounted.viewport.dispose(); mounted.remove(); return false; }
 		this.release();
 		this.viewport = mounted.viewport;
+		this.applyView(mounted.viewport);
 		this.removeViewport = mounted.remove;
 		this.viewerBytes = new Uint8Array(buffer);
 		this.update({
@@ -325,6 +332,23 @@ export class StudioController {
 		} catch (cause) {
 			this.update({ error: `Unduhan gagal: ${message(cause, 'gagal')}` });
 		}
+	}
+
+	/** The owner's view choices outlive the viewport, which is replaced when another file opens. */
+	private applyView(viewport: StudioViewport): void {
+		viewport.setNavigationTools(this.state.tool, 'pan');
+		viewport.setNavigationAxesVisible(this.state.axes);
+		viewport.setOnNavigationTool((tool) => this.update({ tool }));
+	}
+
+	setTool(tool: NavigationTool): void {
+		this.viewport?.setNavigationTools(tool);
+		this.update({ tool });
+	}
+
+	setAxes(axes: boolean): void {
+		this.viewport?.setNavigationAxesVisible(axes);
+		this.update({ axes });
 	}
 
 	zoomExtents(): void {

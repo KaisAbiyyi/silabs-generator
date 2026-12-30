@@ -5,7 +5,8 @@ import type { AgentId } from '../agents';
 import readyFixture from '../../../fixtures/agent/ready.json';
 import { LaunchError, safePath } from './launchScripts';
 import { briefRoot } from './paths';
-import { registerClient } from './studio/state';
+import { SERVER_NAME } from './studio/register';
+import { globalServer, registerClient } from './studio/state';
 
 export interface AgentStatus {
 	agent: AgentId;
@@ -68,9 +69,11 @@ interface AgentOptions {
 	/** Writes the MCP registration; throws when the playground cannot be written. */
 	register: (agentId: AgentId) => void;
 	fixtureStatus?: (agentId: AgentId) => AgentStatus;
+	/** The server entry for Antigravity's own, computer-wide settings. */
+	server?: typeof globalServer;
 }
 
-export function createAgent({ deps, win, register, fixtureStatus }: AgentOptions) {
+export function createAgent({ deps, win, register, fixtureStatus, server = globalServer }: AgentOptions) {
 	const cache = new Map<AgentId, { until: number; result: Promise<AgentStatus> }>();
 
 	async function resolveCli(command: string): Promise<string | null> {
@@ -126,7 +129,23 @@ export function createAgent({ deps, win, register, fixtureStatus }: AgentOptions
 		return entry.result;
 	}
 
-	return { status, spawnConsole: deps.spawnConsole };
+	/**
+	 * Adds SILABS to Antigravity's computer-wide MCP settings with its own command, for installations
+	 * that do not load the playground's file. Only ever done when the owner asks for it.
+	 */
+	async function linkGlobally(): Promise<boolean> {
+		const { cli } = await status('antigravity');
+		if (!cli.ok || !cli.path) return false;
+		const { command, args, env } = server();
+		const shell = /\.cmd$/i.test(cli.path);
+		const parts = ['mcp', 'add', ...Object.entries(env).flatMap(([key, value]) => ['--env', `${key}=${value}`]), SERVER_NAME, '--', command, ...args];
+		// cmd.exe joins the parts into one line, so a path with spaces needs its own quotes.
+		const quoted = shell ? parts.map((part) => (part.includes(' ') ? `"${part}"` : part)) : parts;
+		if (shell && /["%^&|<>!\r\n]/.test(parts.join(''))) return false;
+		return (await deps.run(cli.path, quoted, { encoding: 'utf8', timeout: 20000, shell })).status === 0;
+	}
+
+	return { status, linkGlobally, spawnConsole: deps.spawnConsole };
 }
 
 const fake = process.env.SILABS_FAKE_AGENT === '1';
@@ -136,7 +155,12 @@ const readFake = (name: string) => JSON.parse(fs.readFileSync(fakeFile(name), 'u
 
 export const agent = createAgent({
 	deps: fake ? {
-		run: () => { throw new Error('CLI probe is disabled in fake agent mode'); },
+		run: (file, args) => {
+			if (args[0] !== 'mcp') throw new Error('CLI probe is disabled in fake agent mode');
+			fs.mkdirSync(path.dirname(fakeFile('fake-link.json')), { recursive: true });
+			fs.writeFileSync(fakeFile('fake-link.json'), JSON.stringify({ file, args }), 'utf8');
+			return { status: 0 };
+		},
 		spawnConsole: (file, args, options) => fs.writeFileSync(
 			fakeFile('fake-spawn.json'), JSON.stringify({ file, args, options }), 'utf8'
 		)

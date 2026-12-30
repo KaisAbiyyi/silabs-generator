@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Studio: the house in 3D, and what the design agent is doing to it (plan D10-D12).
 	import { onMount } from 'svelte';
+	import { Axis3d, Hand, Maximize, Rotate3d } from '@lucide/svelte';
 	import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { AGENT_LABELS, isAgentId, type AgentId } from '$lib/agents';
@@ -12,6 +13,7 @@
 	import { StudioLink, type ServerActivity } from '$lib/studio/link';
 	import LaunchNotice from '$lib/studio/LaunchNotice.svelte';
 	import StudioPanel from '$lib/studio/StudioPanel.svelte';
+	import { stepOf } from '$lib/studio/progress';
 	import type { Connection, LaunchState, StudioActivity } from '$lib/studio/types';
 
 	const briefId = $derived(briefIdFromUrl(page.url));
@@ -38,6 +40,24 @@
 		...(studio?.agent?.activity ?? []).map((item, index) => ({ key: `tab-${item.at}-${index}`, at: item.at, tool: item.tool, outcome: item.outcome, code: item.code })),
 		...serverActivity.map((item, index) => ({ key: `server-${item.at}-${index}`, at: item.at, tool: item.tool, outcome: item.ok ? 'ok' as const : 'rejected' as const, code: null }))
 	].sort((a, b) => b.at - a.at));
+
+	// The activity list is short-lived, so the steps already reached are kept here.
+	let reached = $state.raw<ReadonlySet<number>>(new Set());
+	$effect(() => {
+		const steps = activity.filter((item) => item.outcome !== 'rejected').map((item) => stepOf(item.tool)).filter((step) => step !== null);
+		if (steps.some((step) => !reached.has(step))) reached = new Set([...reached, ...steps]);
+	});
+
+	// An agent that was opened but never called a tool most likely did not find the MCP server.
+	const SILENT_MS = 120_000;
+	let silent = $state(false);
+	const waiting = $derived(launch?.phase === 'started' && launch.agent === 'antigravity' && activity.length === 0);
+	$effect(() => {
+		silent = false;
+		if (!waiting) return;
+		const timer = setTimeout(() => (silent = true), SILENT_MS);
+		return () => clearTimeout(timer);
+	});
 
 	onMount(() => {
 		if (!briefId) return;
@@ -114,7 +134,7 @@
 
 <div class="studio">
 	<header class="studio-head">
-		<a class="btn btn-ghost studio-btn" href={briefId ? `/ringkasan?brief=${briefId}` : '/'}>← Kembali</a>
+		<a class="btn btn-ghost studio-btn" href="/">← Beranda</a>
 		<div class="studio-title">
 			<strong class="truncate">{studio?.name || 'Studio'}</strong>
 			{#if editable}
@@ -128,27 +148,35 @@
 			<button class="btn btn-ghost studio-btn" disabled={!ready} onclick={() => controller?.download()}>Unduh .bomc</button>
 			<button class="btn btn-ghost studio-btn" disabled={!studio || studio.busy !== ''} onclick={() => fileInput.click()}>Buka .bomc</button>
 			<button class="btn btn-ghost studio-btn" aria-pressed={showPlan} disabled={!editable} onclick={() => (showPlan = !showPlan)}>Denah</button>
-			<button class="btn btn-ghost studio-btn" disabled={!ready} onclick={() => controller?.zoomExtents()}>Pas layar</button>
+			{#if briefId}<a class="btn btn-ghost studio-btn" href="/ringkasan?brief={briefId}">Ringkasan</a>{/if}
 			<button class="btn btn-ghost studio-btn studio-toggle" aria-expanded={showPanel} onclick={() => (showPanel = !showPanel)}>Agent</button>
 			<input bind:this={fileInput} type="file" accept=".bomc" class="sr-only-input" tabindex="-1" aria-label="Buka file .bomc" onchange={openFile} />
 		</div>
 	</header>
 
 	{#if launch && briefId}
-		<LaunchNotice {launch} {briefId} onRetry={() => startAgent(launch!.agent)} onClose={() => (launch = null)} />
+		<LaunchNotice {launch} {briefId} {silent} onRetry={() => startAgent(launch!.agent)} onClose={() => (launch = null)} />
 	{/if}
 	{#if studio?.error}<p class="studio-message studio-error" role="alert">{studio.error}</p>{/if}
 	{#if studio?.notice}<p class="studio-message" role="status">{studio.notice}</p>{/if}
 
 	<div class="studio-body">
 		<main class="studio-stage">
-			<div bind:this={host} class="studio-host" data-testid="viewport" data-phase={studio?.phase ?? 'starting'} data-revision={studio?.revision ?? ''}></div>
+			<div bind:this={host} class="studio-host" class:panning={studio?.tool === 'pan'} data-testid="viewport" data-phase={studio?.phase ?? 'starting'} data-revision={studio?.revision ?? ''}></div>
+			{#if ready}
+				<div class="studio-tools" role="toolbar" aria-label="Alat tampilan">
+					<button aria-pressed={studio?.tool === 'orbit'} title="Seret kiri untuk memutar (O)" onclick={() => controller?.setTool('orbit')}><Rotate3d size={18} aria-hidden="true" />Putar</button>
+					<button aria-pressed={studio?.tool === 'pan'} title="Seret kiri untuk menggeser (H). Menahan klik scroll mouse selalu menggeser." onclick={() => controller?.setTool('pan')}><Hand size={18} aria-hidden="true" />Geser</button>
+					<button title="Tampilkan seluruh rumah" onclick={() => controller?.zoomExtents()}><Maximize size={18} aria-hidden="true" />Pas layar</button>
+					<button aria-pressed={studio?.axes} title="Garis koordinat merah, hijau, dan biru" onclick={() => controller?.setAxes(!studio?.axes)}><Axis3d size={18} aria-hidden="true" />Garis</button>
+				</div>
+			{/if}
 			{#if !briefId}
 				<p class="studio-overlay"><span>Studio dibuka dari brief. <a class="underline" href="/">Mulai dari beranda</a>.</span></p>
 			{:else if !studio || studio.phase === 'starting'}
 				<p class="studio-overlay" role="status">Menyiapkan tampilan 3D…</p>
 			{:else if editable && studio.modules.length === 0 && studio.revision === 0}
-				<p class="studio-hint">Model masih kosong. Rumah akan muncul di sini saat agent mulai menggambar.</p>
+				<p class="studio-hint">Model masih kosong. Rumah akan muncul di sini saat agent mulai menggambar.{#if !launch}{' '}<a class="underline" href="/ringkasan?brief={briefId}">Mulai desain dari Ringkasan</a>{/if}</p>
 			{/if}
 			{#if showPlan && editable && studio}
 				<FloorPlanPanel
@@ -165,6 +193,7 @@
 				{connection}
 				{agentName}
 				{activity}
+				{reached}
 				paused={studio?.agent?.paused ?? false}
 				onPause={(paused) => controller?.setPaused(paused)}
 				onTakeOver={() => link?.connect()}
@@ -205,8 +234,15 @@
 	.studio-host { position: absolute; inset: 0; }
 	.studio-host :global(.studio-surface) { position: absolute; inset: 0; }
 	.studio-host :global(canvas) { display: block; touch-action: none; }
+	.studio-host.panning :global(canvas) { cursor: grab; }
+	.studio-host.panning :global(canvas:active) { cursor: grabbing; }
+	.studio-tools { position: absolute; top: 8px; left: 8px; z-index: 10; display: flex; gap: 4px; border: 1px solid var(--color-border); border-radius: 10px; background: #fff; padding: 4px; }
+	.studio-tools button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; border-radius: 7px; padding: 0 10px; font-size: 13px; font-weight: 600; color: var(--color-text-secondary); }
+	.studio-tools button:hover { background: var(--color-surface-subtle); }
+	.studio-tools button[aria-pressed='true'] { background: #e3efea; color: var(--color-accent); }
 	.studio-overlay { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; text-align: center; color: var(--color-text-muted); }
 	.studio-hint { position: absolute; left: 12px; bottom: 12px; max-width: min(360px, calc(100% - 24px)); border: 1px solid var(--color-border); border-radius: 8px; background: rgba(255, 255, 255, .92); padding: 8px 12px; font-size: 13px; pointer-events: none; }
+	.studio-hint a { pointer-events: auto; color: var(--color-accent); }
 	.studio-side { width: 300px; flex-shrink: 0; border-left: 1px solid var(--color-border-soft); background: var(--color-bg); min-height: 0; }
 
 	@media (max-width: 899px) {
@@ -216,6 +252,7 @@
 	}
 
 	@media (max-width: 599px) {
+		.studio-tools button { min-height: 40px; padding: 0 8px; }
 		.studio-actions { display: grid; width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 		.studio-btn { min-height: 36px; padding: 0 .25rem; font-size: 13px; white-space: nowrap; }
 		.studio-head .studio-btn:first-child { width: auto; padding: 0 .6rem; }

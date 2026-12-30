@@ -62,6 +62,9 @@ describe('shared viewport navigation input policy', () => {
 		expect(resolvePointerNavigationAction(new Set([0, 1]), false, 'orbit')).toBe('pan');
 		expect(resolvePointerNavigationAction(new Set([0]), false, 'pan')).toBe('pan');
 		expect(resolvePointerNavigationAction(new Set([2]), false, 'orbit')).toBeNull();
+		// Studio: a held scroll button moves the view.
+		expect(resolvePointerNavigationAction(new Set([1]), false, 'orbit', 'pan')).toBe('pan');
+		expect(resolvePointerNavigationAction(new Set([1]), true, 'orbit', 'pan')).toBe('orbit');
 	});
 
 	test('maps shared tools to OrbitControls while retaining its Shift+middle modifier branch', () => {

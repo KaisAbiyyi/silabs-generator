@@ -66,17 +66,22 @@ function writeConfig(file: string, value: unknown): void {
 	renameWithRetry(temporary, file);
 }
 
+/** How an agent starts the MCP server. */
+export function serverEntry(agent: AgentId, { execPath, script, runFile }: Pick<Registration, 'execPath' | 'script' | 'runFile'>) {
+	return { command: execPath, args: [script], env: { SILABS_RUN_FILE: runFile, SILABS_CLIENT_SLOT: CONFIG[agent].slot } };
+}
+
 /** Writes one agent's registration; throws when an existing config cannot be merged. */
 export function registerAgent(agent: AgentId, options: Registration): void {
 	fs.mkdirSync(options.playground, { recursive: true });
-	const { file, slot } = CONFIG[agent];
+	const { file } = CONFIG[agent];
 	const mcpFile = path.join(options.playground, ...file);
 	const config = readConfig(mcpFile);
 	writeConfig(mcpFile, {
 		...config,
 		mcpServers: {
 			...config.mcpServers,
-			[SERVER_NAME]: { command: options.execPath, args: [options.script], env: { SILABS_RUN_FILE: options.runFile, SILABS_CLIENT_SLOT: slot } }
+			[SERVER_NAME]: serverEntry(agent, options)
 		}
 	});
 	if (agent !== 'claude-code') return;

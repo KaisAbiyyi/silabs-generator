@@ -9,7 +9,7 @@ import type { McpFolders } from './mcpService';
 import { Recorder } from './recorder';
 import { requestHost } from './access';
 import { writeRunFile } from './runFile';
-import { registerAgent } from './register';
+import { registerAgent, serverEntry } from './register';
 
 type Studio = { hub: AgentHub; secret: string; url: string };
 
@@ -45,6 +45,9 @@ export function announce(request: Request): void {
 		console.warn(`[silabs] the agent run file could not be written (${(error as NodeJS.ErrnoException).code ?? 'error'}).`);
 	}
 }
+
+/** The same server, for Antigravity's computer-wide settings. */
+export const globalServer = () => serverEntry('antigravity', { runFile: runFilePath(), script: mcpScriptPath(), execPath: process.execPath });
 
 /** Registers SILABS's MCP server for one agent in the playground (plan D8). */
 export function registerClient(agentId: AgentId): void {

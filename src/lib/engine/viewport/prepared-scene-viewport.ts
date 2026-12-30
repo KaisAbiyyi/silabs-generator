@@ -46,7 +46,7 @@ import { renderProfilePolicy, resolveRenderProfile } from './render-profile.js';
 import { RuntimeAssetResolver } from './runtime-asset-resolver.js';
 import { RuntimeMaterialCache } from './source-material-cache.js';
 import { buildPreparedInstancedSurfaceGroups } from './prepared-surface.js';
-import { groundedCameraPose, groundPlaneAnchor, nearestGroundBoundsAnchor, orbitCameraDrag, panCameraDrag, perspectiveDollyStep, uprightCameraUp, type CameraDragSnapshot, type CameraPose, type DollyBurstState, type NavigationTool } from './camera-navigation.js';
+import { groundedCameraPose, groundPlaneAnchor, nearestGroundBoundsAnchor, orbitCameraDrag, orbitControlsMouseAction, panCameraDrag, perspectiveDollyStep, uprightCameraUp, type CameraDragSnapshot, type CameraPose, type DollyBurstState, type NavigationTool } from './camera-navigation.js';
 import { NavigationSurfaceQuery, type NavigationSurfaceRecord } from './navigation-surface-query.js';
 import { PreparedNavigationInput } from './prepared-navigation-input.js';
 import { SceneVisibilityIndex } from './scene-visibility.js';
@@ -142,6 +142,7 @@ export class PreparedSceneViewport {
 	private readonly edgeRecords: EdgeRecord[] = [];
 	private readonly selectionHelpers: Box3Helper[] = [];
 	private navigationAxes: LineSegments | null = null;
+	private middleTool: NavigationTool = 'orbit';
 	private readonly domainOverlays = new Map<string, Object3D>();
 	private readonly disposedOverlays = new WeakSet<Object3D>();
 	private readonly requestedTextures = new Set<string>();
@@ -196,6 +197,7 @@ export class PreparedSceneViewport {
 			endCameraDrag: () => this.endCameraDrag(),
 			zoomAt: (x, y, delta) => this.zoomAt(x, y, delta),
 			getPrimaryTool: () => this.controls.mouseButtons.LEFT === MOUSE.PAN ? 'pan' : 'orbit',
+			getMiddleTool: () => this.middleTool,
 			getViewportHeight: () => this.canvas.getBoundingClientRect().height
 		});
 		rendererHost.setFrameHandlers(
@@ -374,6 +376,17 @@ export class PreparedSceneViewport {
 	setOrbitControlsEnabled(enabled: boolean) {
 		this.rendererHost.setOrbitControlsEnabled(false);
 		this.automaticNavigation.setEnabled(enabled);
+	}
+	/** Chooses what a left drag and a middle drag do; the H and O keys change the left one too. */
+	setNavigationTools(primary: NavigationTool, middle: NavigationTool = this.middleTool) {
+		this.controls.mouseButtons.LEFT = orbitControlsMouseAction(primary);
+		this.middleTool = middle;
+	}
+	setOnNavigationTool(callback: ((tool: NavigationTool) => void) | undefined) { this.rendererHost.onNavigationTool = callback; }
+	setNavigationAxesVisible(visible: boolean) {
+		if (!this.navigationAxes) return;
+		this.navigationAxes.visible = visible;
+		this.rendererHost.requestRender();
 	}
 	getCameraPose(): CameraPose { return { position: this.camera.position.clone(), target: this.controls.target.clone() }; }
 	setCameraPose(pose: CameraPose) {

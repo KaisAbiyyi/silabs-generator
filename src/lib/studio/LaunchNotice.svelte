@@ -2,9 +2,10 @@
 	// What happened when Studio started the design agent (plan D11).
 	import { AGENT_LABELS } from '$lib/agents';
 	import AgentFallback from '$lib/client/AgentFallback.svelte';
+	import LinkAntigravity from '$lib/client/LinkAntigravity.svelte';
 	import type { LaunchState } from './types';
 
-	let { launch, briefId, onRetry, onClose }: { launch: LaunchState; briefId: string; onRetry: () => void; onClose: () => void } = $props();
+	let { launch, briefId, silent = false, onRetry, onClose }: { launch: LaunchState; briefId: string; /** Opened a while ago, and has not used a single tool. */ silent?: boolean; onRetry: () => void; onClose: () => void } = $props();
 	const label = $derived(AGENT_LABELS[launch.agent]);
 </script>
 
@@ -14,6 +15,13 @@
 	{:else if launch.phase === 'started'}
 		<p>{label} dibuka di jendela terminal baru. Rumah muncul di sini saat ia menggambar. Kalau terminal bertanya, percayai folder itu dan izinkan server <code>silabs</code>.</p>
 		<button type="button" onclick={onClose}>Tutup</button>
+		{#if silent}
+			<div class="manual" data-testid="silent">
+				<p><strong>{label} belum menyentuh Studio.</strong> Kalau di terminalnya tertulis server <code>silabs</code> tidak ditemukan, pasang sambungan cadangan, tutup terminal itu, lalu buka lagi.</p>
+				<LinkAntigravity />
+				<button type="button" onclick={onRetry}>Buka {label} lagi</button>
+			</div>
+		{/if}
 	{:else if launch.phase === 'not-ready'}
 		<p>{label} belum siap dibuka.</p>
 		<a href="/siapkan?next=launch&agent={launch.agent}&brief={briefId}">Siapkan {label}</a>

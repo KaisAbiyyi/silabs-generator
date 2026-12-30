@@ -93,6 +93,7 @@ Pengaturan untuk dua agent itu ditulis saat kamu membuka **Siapkan** atau meneka
 | Agent bilang `EDITOR_OFFLINE` | buka Studio untuk brief itu dan biarkan tabnya terbuka |
 | Agent bilang `SERVICE_OFFLINE` | nyalakan SILABS (`bun run dev`) dan buka halamannya sekali |
 | Agent tidak melihat server `silabs` | tekan **Periksa lagi** di **Siapkan**, lalu mulai ulang agent dari folder playground |
+| Antigravity tetap tidak melihat server `silabs` | **Siapkan → Antigravity → Pasang sambungan cadangan**, tutup terminalnya, lalu mulai lagi. Ini menambah `silabs` ke pengaturan Antigravity seluruh komputer; hapus dengan `agy mcp remove silabs` |
 | "Path folder mengandung karakter yang tidak didukung" | pindahkan repo ke folder dengan nama ASCII tanpa `& % ^ ! " < > |` |
 | Port 5176 terpakai | set `SILABS_PORT` |
 

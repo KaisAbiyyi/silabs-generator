@@ -5,6 +5,8 @@
 	import { AGENT_IDS, AGENT_LABELS, type AgentId } from '$lib/agents';
 	import { page } from '$app/state';
 	import { buildSummary, buildSummaryDocument, CORRECTION_MAX, type Rating, type SummaryItem } from '$lib/onboarding/summary';
+	import { splitItem } from '$lib/onboarding/briefText';
+	import BriefText from '$lib/components/BriefText.svelte';
 	import { briefSections, SECTION_TITLES } from '$lib/onboarding/designBrief';
 	import { STORY_HINTS, STORY_MAX, emptyStory, entryOf, upsertEntry, type OwnerStory } from '$lib/onboarding/story';
 	import { jakartaIso } from '$lib/onboarding/meta';
@@ -101,7 +103,7 @@
 	<div class="space-y-1">
 		<p class="text-sm font-medium text-[var(--color-accent)]">Ringkasan</p>
 		<h1 class="text-2xl font-bold">Apakah kami sudah menangkap ceritamu dengan benar?</h1>
-		<p class="text-sm text-[#4b5058]">Tandai setiap butir. Butir bertanda <em>tafsiran</em> adalah dugaan kami; <em>asumsi</em> adalah angka sementara.</p>
+		<p class="text-sm text-[#4b5058]">Tandai yang perlu dibetulkan; sisanya boleh dibiarkan. Butir bertanda <em>tafsiran</em> adalah dugaan kami; <em>asumsi</em> adalah angka sementara.</p>
 	</div>
 
 	{#if !loaded && !error}<p role="status">Memuat…</p>{/if}
@@ -115,12 +117,14 @@
 			</div>
 			{#if loaded && group.length === 0}<p class="text-sm text-[#4b5058]">Tahap ini dilewati.</p>{/if}
 			{#each group as { it, i } (it.itemId)}
-				<div class="card space-y-2 p-4" data-item={it.itemId}>
-					<p class="whitespace-pre-wrap">{it.text}
+				{@const part = splitItem(it.text)}
+				<div class="card space-y-4 p-5" data-item={it.itemId}>
+					<h3 class="font-semibold">{part.title.replace(/^\d+\. /, '')}
 						{#if it.interpretation}<span class="ml-1 rounded-full bg-[#fff4e0] px-2 py-0.5 text-xs text-[var(--color-warning)]">tafsiran</span>{/if}
 						{#if it.assumption}<span class="ml-1 rounded-full bg-[#fff4e0] px-2 py-0.5 text-xs text-[var(--color-warning)]">asumsi</span>{/if}
-					</p>
-					<div role="radiogroup" aria-label="Penilaian: {it.text}" class="flex flex-wrap gap-2">
+					</h3>
+					<BriefText body={part.body} collapse={it.itemId === 'sec-9' ? 'hal belum diketahui atau masih asumsi' : ''} />
+					<div role="radiogroup" aria-label="Penilaian: {part.title}" class="flex flex-wrap gap-2">
 						{#each RATINGS as r}
 							<label class="choice tap flex cursor-pointer items-center gap-2 px-3 py-1 text-sm {it.rating === r.id ? 'ring-2 ring-[var(--color-accent)]' : ''}">
 								<input class="sr-only-input" type="radio" name="rate-{it.itemId}" value={r.id} checked={it.rating === r.id} onchange={() => rate(i, r.id)} />
@@ -148,8 +152,8 @@
 			placeholder="Ada pesan khusus atau prioritas terakhir untuk arsitek AI? (opsional)"></textarea>
 		<span class="text-xs text-[#4b5058]">{STORY_HINTS.pesan}</span>
 	</label>
-	<div class="flex flex-wrap items-center justify-between gap-3 border-t border-[#e6e6df] pt-4">
-		<a class="text-sm underline" href="/studio?brief={briefId}">Buka Studio tanpa memulai agent</a>
+	<div class="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-t border-[#e6e6df] bg-[var(--color-bg)] py-3">
+		<a class="btn btn-ghost" href="/studio?brief={briefId}">Buka 3D saja</a>
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger class="btn btn-primary" disabled={!loaded || busy}>
 				Mulai desain <span aria-hidden="true">▾</span>

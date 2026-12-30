@@ -1,9 +1,8 @@
 // The house model of a brief: <brief>/model.bomc, written whole or not at all (D12).
 import fs from 'node:fs';
 import path from 'node:path';
-import { briefDir, renameWithRetry, StorageError } from './storage';
+import { briefDir, MODEL_FILE, renameWithRetry, StorageError } from './storage';
 
-export const MODEL_FILE = 'model.bomc';
 export const MAX_MODEL = 64 * 1024 * 1024;
 
 const MAGIC = Buffer.from([0x42, 0x4f, 0x4d, 0x43, 0x0d, 0x0a, 0x1a, 0x0a]); // "BOMC\r\n\x1a\n"

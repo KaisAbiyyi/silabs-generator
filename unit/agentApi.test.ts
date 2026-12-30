@@ -11,19 +11,21 @@ const root = 'D:\\silabs-briefs';
 const playground = 'D:\\silabs\\.silabs\\playground';
 const origin = 'http://127.0.0.1:5176';
 
-function mock(options: { active?: string; ready?: boolean; supported?: boolean; playground?: string; broken?: boolean } = {}) {
+function mock(options: { active?: string; ready?: boolean; supported?: boolean; playground?: string; broken?: boolean; linkable?: boolean } = {}) {
 	const status: AgentStatus = { ...readyFixture as AgentStatus, ready: options.ready ?? true };
 	const spawn: Parameters<AgentDependencies['spawnConsole']>[] = [];
 	const writes: string[] = [];
 	const probes: (boolean | undefined)[] = [];
 	const agents: string[] = [];
+	const links: boolean[] = [];
 	const registrations: string[] = [];
 	const api = createAgentApi({
 		token,
 		supported: options.supported ?? true,
 		agent: {
 			status: async (agentId, fresh) => { probes.push(fresh); agents.push(agentId); return { ...status, agent: agentId }; },
-			spawnConsole: (...args) => { spawn.push(args); }
+			spawnConsole: (...args) => { spawn.push(args); },
+			linkGlobally: async () => { links.push(true); return options.linkable ?? true; }
 		},
 		root: () => root,
 		playground: () => options.playground ?? playground,
@@ -39,7 +41,7 @@ function mock(options: { active?: string; ready?: boolean; supported?: boolean; 
 			remove: () => {}
 		})
 	});
-	return { api, status, spawn, writes, probes, agents, registrations };
+	return { api, status, spawn, writes, probes, agents, registrations, links };
 }
 
 function request(action: string, headers: Record<string, string> = { 'x-silabs-token': token, origin }, briefId = id, agent?: unknown) {
@@ -65,7 +67,7 @@ describe('T9 token, origin, active brief and readiness gates', () => {
 	] as const) {
 		test(label + ' rejects every action before a probe or write', async () => {
 			const { api, spawn, writes, probes } = mock();
-			for (const action of ['status', 'launch', 'login'] as const) {
+			for (const action of ['status', 'launch', 'login', 'link'] as const) {
 				expect((await api(action, request(action, headers))).status).toBe(403);
 			}
 			expect([spawn, writes, probes]).toEqual([[], [], []]);
@@ -141,6 +143,16 @@ describe('agent choice', () => {
 		expect(spawn.map(([, args]) => path.basename(args[1]))).toEqual([
 			'run-claude-' + id + '.cmd', 'run-antigravity-' + id + '.cmd', 'login-antigravity.cmd', 'login.cmd'
 		]);
+	});
+
+	test('the computer-wide connection is Antigravity only, and a refusal is reported', async () => {
+		const headers = { 'x-silabs-token': token, origin };
+		const { api, links } = mock({ supported: false });
+		expect((await api('link', request('link', headers, id, 'claude-code'))).status).toBe(400);
+		expect(links).toEqual([]);
+		expect((await api('link', request('link', headers, id, 'antigravity'))).status).toBe(200);
+		expect(links).toEqual([true]);
+		expect((await mock({ linkable: false }).api('link', request('link', headers, id, 'antigravity'))).status).toBe(502);
 	});
 
 	for (const bad of ['codex', 'constructor', '', null, 7]) {

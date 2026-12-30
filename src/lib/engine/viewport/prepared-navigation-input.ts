@@ -6,6 +6,8 @@ export type PreparedNavigationInputCallbacks = {
 	endCameraDrag(): void;
 	zoomAt(clientX: number, clientY: number, deltaPixels: number): void;
 	getPrimaryTool(): NavigationTool;
+	/** Defaults to orbit. */
+	getMiddleTool?(): NavigationTool;
 	getViewportHeight(): number;
 };
 
@@ -172,7 +174,7 @@ export class PreparedNavigationInput {
 	private mouseAction(pointer: PointerState): NavigationTool | null {
 		const buttons = this.buttonSet(pointer.buttons);
 		if (buttons.has(0) && (pointer.shift || pointer.ctrl || pointer.meta)) return 'pan';
-		return resolvePointerNavigationAction(buttons, pointer.shift, this.callbacks.getPrimaryTool());
+		return resolvePointerNavigationAction(buttons, pointer.shift, this.callbacks.getPrimaryTool(), this.callbacks.getMiddleTool?.());
 	}
 
 	private beginSingleTouch(pointer: PointerState) {

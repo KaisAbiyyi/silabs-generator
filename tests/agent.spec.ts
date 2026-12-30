@@ -127,6 +127,8 @@ test('an agent builds a house through MCP, and it is saved and reloaded in Studi
 
 		await expect(page.getByTestId('activity')).toContainText('Rancangan diubah');
 		await expect(page.getByTestId('activity')).toContainText('Brief dibaca');
+		await expect(page.getByTestId('progress')).toContainText('Menyusun denah, sudah dikerjakan');
+		await expect(page.getByTestId('progress').locator('[aria-current=step]')).toContainText('Memeriksa hasil');
 
 		// Pause stops writes but not reads.
 		await page.getByRole('button', { name: 'Jeda agent' }).click();

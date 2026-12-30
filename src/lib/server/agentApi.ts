@@ -10,12 +10,12 @@ import { activeId, BRIEF_ID } from './storage';
 
 export const agentToken = randomBytes(16).toString('hex');
 const unavailable = 'Pembukaan terminal otomatis hanya tersedia di Windows. Gunakan pilihan Pakai agent lain.';
-type Action = 'status' | 'login' | 'launch';
+type Action = 'status' | 'login' | 'launch' | 'link';
 
 interface ApiOptions {
 	token: string;
 	supported: boolean;
-	agent: Pick<typeof agent, 'status' | 'spawnConsole'>;
+	agent: Pick<typeof agent, 'status' | 'spawnConsole' | 'linkGlobally'>;
 	root: () => string;
 	playground: () => string;
 	register: (agentId: AgentId) => void;
@@ -43,6 +43,10 @@ export function createAgentApi(options: ApiOptions) {
 		if (action === 'status') {
 			const fresh = new URL(request.url).searchParams.get('fresh') === '1';
 			return json(await options.agent.status(agentId, fresh));
+		}
+		if (action === 'link') {
+			if (agentId !== 'antigravity') return problem('Sambungan cadangan hanya untuk Antigravity.', 400);
+			return (await options.agent.linkGlobally()) ? json({}) : problem('Antigravity menolak pengaturan sambungan. Pastikan perintah agy bisa dijalankan, lalu coba lagi.', 502);
 		}
 		if (!options.supported) {
 			// The owner starts the agent by hand then; the registration is what it needs from SILABS.

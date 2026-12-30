@@ -7,9 +7,10 @@
 	import { api, saveDraft } from '$lib/client/draft.svelte';
 	import { PERSONA_IDS } from '$lib/onboarding/personas';
 
-	type BriefRow = { briefId: string; active: boolean; parts: Record<string, boolean> };
+	type BriefRow = { briefId: string; active: boolean; model: boolean; parts: Record<string, boolean> };
 	let briefs = $state<BriefRow[]>([]);
 	let persona = $state<string>(PERSONA_IDS[0]);
+	let fileInput: HTMLInputElement;
 	let busy = $state(false);
 	let error = $state('');
 
@@ -40,8 +41,30 @@
 		await refresh();
 	}
 
+	/** A .bomc from disk gets a brief of its own, which is where Studio keeps the house. */
+	async function openFile(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		input.value = '';
+		if (!file) return;
+		busy = true; error = '';
+		let id = '';
+		try {
+			id = (await api<{ brief: { briefId: string } }>('POST', '/api/brief', {})).brief.briefId;
+			const saved = await fetch(`/api/brief/${id}/model`, {
+				method: 'PUT', headers: { 'x-silabs-token': page.data.agentToken, 'content-type': 'application/octet-stream' }, body: file
+			});
+			if (!saved.ok) throw new Error(saved.status === 400 ? 'File ini bukan .bomc yang bisa dibuka SILABS.' : saved.status === 413 ? 'File terlalu besar (maksimal 64 MB).' : 'File tidak bisa disimpan. Muat ulang halaman, lalu coba lagi.');
+			await goto(`/studio?brief=${id}`);
+		} catch (e) {
+			if (id) await api('DELETE', `/api/brief/${id}`).catch(() => {});
+			error = e instanceof Error ? e.message : String(e);
+		} finally { busy = false; }
+	}
+
+	const canReview = (b: BriefRow) => b.parts.summary || b.parts.program;
 	function resumeHref(b: BriefRow) {
-		if (b.parts.summary || b.parts.program) return `/ringkasan?brief=${b.briefId}`;
+		if (canReview(b)) return `/ringkasan?brief=${b.briefId}`;
 		if (b.parts.site) return `/tahap-3?brief=${b.briefId}`;
 		if (b.parts.profile) return `/tahap-2?brief=${b.briefId}`;
 		return `/tahap-1/S0?brief=${b.briefId}`;
@@ -73,7 +96,11 @@
 			</label>
 			<button class="btn btn-ghost" disabled={busy} onclick={() => start(true)}>Muat contoh</button>
 		</div>
-		{#if error}<p class="text-sm text-[var(--color-error)]">{error}</p>{/if}
+		<div class="border-t border-[#e6e6df] pt-4">
+			<button class="btn btn-ghost w-full" disabled={busy} onclick={() => fileInput.click()}>Buka file .bomc</button>
+			<input bind:this={fileInput} type="file" accept=".bomc" class="sr-only-input" tabindex="-1" aria-label="File .bomc" onchange={openFile} />
+		</div>
+		{#if error}<p role="alert" class="text-sm text-[var(--color-error)]">{error}</p>{/if}
 	</div>
 
 	{#if briefs.length}
@@ -85,9 +112,15 @@
 						<div>
 							<code class="text-sm">{b.briefId}</code>
 							{#if b.active}<span class="ml-2 rounded-full bg-[#eef5f2] px-2 py-0.5 text-xs text-[var(--color-accent)]">aktif</span>{/if}
+							{#if b.model}<span class="ml-2 rounded-full bg-[#f0f0ea] px-2 py-0.5 text-xs">3D tersimpan</span>{/if}
 						</div>
-						<div class="flex gap-2">
-							<a class="btn btn-ghost" href={resumeHref(b)}>Lanjutkan</a>
+						<div class="flex flex-wrap gap-2">
+							{#if b.model || b.parts.summary}
+								<a class="btn btn-primary" href="/studio?brief={b.briefId}">Buka 3D</a>
+								{#if canReview(b)}<a class="btn btn-ghost" href="/ringkasan?brief={b.briefId}">Perbaiki ringkasan</a>{/if}
+							{:else}
+								<a class="btn btn-ghost" href={resumeHref(b)}>Lanjutkan</a>
+							{/if}
 							<button class="btn btn-danger" onclick={() => remove(b.briefId)}>Hapus brief</button>
 						</div>
 					</li>

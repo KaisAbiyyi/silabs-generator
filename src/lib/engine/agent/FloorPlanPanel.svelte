@@ -135,7 +135,7 @@
 					</select>
 				</label>
 				<label class="denah-cut-label">
-					<span>Potong (m)</span>
+					<span>Tinggi potong (m)</span>
 					<input
 						type="number"
 						aria-label="Tinggi potong (m)"
@@ -151,6 +151,7 @@
 			</div>
 		</header>
 
+		<p class="denah-status">Denah ini rumah yang dipotong mendatar {cutHeight.toLocaleString('id-ID')} m dari lantai. Jendela dan pintu yang terpotong di ketinggian itu ikut tergambar.</p>
 		{#if error}
 			<p class="mcp-error denah-status" role="alert">{error}</p>
 		{:else if loading}

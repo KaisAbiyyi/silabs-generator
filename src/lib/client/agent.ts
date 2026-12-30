@@ -26,6 +26,11 @@ export function launchAgent(token: string, agent: AgentId, briefId: string) {
 	return request<{ launchedAt: string }>('launch', token, { agent, briefId });
 }
 
+/** Adds SILABS to Antigravity's computer-wide MCP settings. */
+export function linkAntigravity(token: string) {
+	return request('link', token, { agent: 'antigravity' });
+}
+
 export function loginAgent(token: string, agent: AgentId) {
 	return request('login', token, { agent });
 }

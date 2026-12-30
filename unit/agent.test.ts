@@ -92,6 +92,19 @@ describe('T7 agent status', () => {
 		expect((await runCommand('silabs-no-such-program', [], options)).status).toBeNull();
 	});
 
+	test('links Antigravity through its own command, quoting only for a .cmd', async () => {
+		const server = () => ({ command: 'D:\\a b\\node.exe', args: ['D:\\s\\mcp.mjs'], env: { SILABS_RUN_FILE: 'D:\\s x\\server.json', SILABS_CLIENT_SLOT: 'antigravity' } });
+		for (const [file, shell, quote] of [['D:\\t\\agy.exe', false, ''], ['D:\\t\\agy.cmd', true, '"']] as const) {
+			const { deps, register, runCalls } = makeAgent();
+			const run = deps.run;
+			deps.run = (name, args, options) => (name === 'where.exe' ? { status: 0, stdout: file } : run(name, args, options));
+			expect(await createAgent({ deps, win: true, register, server }).linkGlobally()).toBe(true);
+			expect(runCalls.at(-1)).toEqual([file, ['mcp', 'add',
+				'--env', `${quote}SILABS_RUN_FILE=D:\\s x\\server.json${quote}`, '--env', 'SILABS_CLIENT_SLOT=antigravity',
+				'silabs', '--', `${quote}D:\\a b\\node.exe${quote}`, 'D:\\s\\mcp.mjs'], { encoding: 'utf8', timeout: 20000, shell }]);
+		}
+	});
+
 	test('a missing Claude is not ready', async () => {
 		const { deps, register } = makeAgent();
 		deps.run = () => ({ status: 1, stdout: '' });
