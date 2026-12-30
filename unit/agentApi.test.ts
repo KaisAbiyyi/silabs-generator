@@ -8,16 +8,16 @@ import readyFixture from '../fixtures/agent/ready.json';
 const id = 'b-20261209-080000-abcd';
 const token = '00'.repeat(16);
 const root = 'D:\\silabs-briefs';
-const playground = 'D:\\projects\\sibambo\\playground';
-const editorRoot = 'D:\\projects\\sibambo\\sibambo-editor';
+const playground = 'D:\\silabs\\.silabs\\playground';
 const origin = 'http://127.0.0.1:5176';
 
-function mock(options: { active?: string; ready?: boolean; supported?: boolean; playground?: string } = {}) {
+function mock(options: { active?: string; ready?: boolean; supported?: boolean; playground?: string; broken?: boolean } = {}) {
 	const status: AgentStatus = { ...readyFixture as AgentStatus, ready: options.ready ?? true };
 	const spawn: Parameters<AgentDependencies['spawnConsole']>[] = [];
 	const writes: string[] = [];
 	const probes: (boolean | undefined)[] = [];
 	const agents: string[] = [];
+	const registrations: string[] = [];
 	const api = createAgentApi({
 		token,
 		supported: options.supported ?? true,
@@ -26,7 +26,11 @@ function mock(options: { active?: string; ready?: boolean; supported?: boolean; 
 			spawnConsole: (...args) => { spawn.push(args); }
 		},
 		root: () => root,
-		paths: () => ({ playground: options.playground ?? playground, editorRoot }),
+		playground: () => options.playground ?? playground,
+		register: (agentId) => {
+			registrations.push(agentId);
+			if (options.broken) throw new Error('unwritable');
+		},
 		activeId: () => options.active ?? id,
 		scripts: (folder) => createLaunchScripts(folder, {
 			mkdir: () => {},
@@ -35,7 +39,7 @@ function mock(options: { active?: string; ready?: boolean; supported?: boolean; 
 			remove: () => {}
 		})
 	});
-	return { api, status, spawn, writes, probes, agents };
+	return { api, status, spawn, writes, probes, agents, registrations };
 }
 
 function request(action: string, headers: Record<string, string> = { 'x-silabs-token': token, origin }, briefId = id, agent?: unknown) {
@@ -44,9 +48,10 @@ function request(action: string, headers: Record<string, string> = { 'x-silabs-t
 
 describe('T9 token, origin, active brief and readiness gates', () => {
 	test('valid launch queues exactly one visible detached cmd', async () => {
-		const { api, spawn, writes } = mock();
+		const { api, spawn, writes, registrations } = mock();
 		const result = await api('launch', request('launch'));
 		expect(result.status).toBe(202);
+		expect(registrations).toEqual(['claude-code']);
 		expect(await result.json()).toMatchObject({ launchedAt: expect.any(String) });
 		expect(spawn).toEqual([['cmd.exe', ['/k', path.join(root, '.launch', 'run-claude-' + id + '.cmd')], {
 			cwd: playground, detached: true, stdio: 'ignore', windowsHide: false
@@ -56,11 +61,11 @@ describe('T9 token, origin, active brief and readiness gates', () => {
 
 	for (const [label, headers] of [
 		['missing token', { origin }],
-		['wrong Origin', { origin: 'http://127.0.0.1:5175', 'x-silabs-token': token }]
+		['wrong Origin', { origin: 'http://127.0.0.1:9999', 'x-silabs-token': token }]
 	] as const) {
 		test(label + ' rejects every action before a probe or write', async () => {
 			const { api, spawn, writes, probes } = mock();
-			for (const action of ['status', 'launch', 'login', 'start-editor'] as const) {
+			for (const action of ['status', 'launch', 'login'] as const) {
 				expect((await api(action, request(action, headers))).status).toBe(403);
 			}
 			expect([spawn, writes, probes]).toEqual([[], [], []]);
@@ -84,13 +89,23 @@ describe('T9 token, origin, active brief and readiness gates', () => {
 
 	test('unsupported OS and unsafe paths do not launch', async () => {
 		const unsupported = mock({ supported: false });
-		for (const action of ['launch', 'login', 'start-editor'] as const) {
+		for (const action of ['launch', 'login'] as const) {
 			expect((await unsupported.api(action, request(action))).status).toBe(501);
 		}
 		expect([unsupported.spawn, unsupported.writes]).toEqual([[], []]);
+		// The owner can still start the agent by hand: it needs the registration.
+		expect(unsupported.registrations).toEqual(['claude-code']);
 		const unsafe = mock({ playground: 'D:\\try&again' });
 		expect((await unsafe.api('launch', request('launch'))).status).toBe(422);
 		expect([unsafe.spawn, unsafe.writes]).toEqual([[], []]);
+	});
+
+	test('a playground that cannot be written means not ready, without a spawn', async () => {
+		const { api, status, spawn, writes } = mock({ broken: true });
+		const result = await api('launch', request('launch'));
+		expect(result.status).toBe(412);
+		expect(await result.json()).toEqual({ ...status, linked: false, ready: false });
+		expect([spawn, writes]).toEqual([[], []]);
 	});
 
 	test('localhost is allowed and fresh=1 refreshes status', async () => {
@@ -139,12 +154,4 @@ describe('agent choice', () => {
 			expect([spawn, writes, probes]).toEqual([[], [], []]);
 		});
 	}
-});
-
-test('T10 start-editor with both ports open returns 409 without a spawn', async () => {
-	const { api, spawn, writes } = mock();
-	const result = await api('start-editor', request('start-editor'));
-	expect(result.status).toBe(409);
-	expect(await result.json()).toEqual({ error: 'Editor sudah menyala.' });
-	expect([spawn, writes]).toEqual([[], []]);
 });

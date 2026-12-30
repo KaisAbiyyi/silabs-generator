@@ -1,12 +1,15 @@
 // One hub and one secret per server process, shared by every route and kept across Vite reloads.
 import { randomBytes } from 'node:crypto';
+import os from 'node:os';
 import path from 'node:path';
-import { briefRoot, dataRoot, repoRoot } from '../paths';
+import type { AgentId } from '../../agents';
+import { briefRoot, dataRoot, repoRoot, playgroundRoot } from '../paths';
 import { AgentHub } from './hub';
 import type { McpFolders } from './mcpService';
 import { Recorder } from './recorder';
 import { requestHost } from './access';
 import { writeRunFile } from './runFile';
+import { registerAgent } from './register';
 
 type Studio = { hub: AgentHub; secret: string; url: string };
 
@@ -42,3 +45,11 @@ export function announce(request: Request): void {
 		console.warn(`[silabs] the agent run file could not be written (${(error as NodeJS.ErrnoException).code ?? 'error'}).`);
 	}
 }
+
+/** Registers SILABS's MCP server for one agent in the playground (plan D8). */
+export function registerClient(agentId: AgentId): void {
+	registerAgent(agentId, {
+		playground: playgroundRoot(), runFile: runFilePath(), script: mcpScriptPath(), execPath: process.execPath, home: os.homedir()
+	});
+}
+

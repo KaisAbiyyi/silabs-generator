@@ -58,7 +58,7 @@
 
 	<a class="card flex items-center gap-3 p-4" href="/siapkan">
 		<span aria-hidden="true" class="h-3 w-3 rounded-full {agentReady === null ? 'bg-[#cfcfc6]' : agentReady ? 'bg-[var(--color-accent)]' : 'bg-[var(--color-error)]'}"></span>
-		<span class="font-semibold">0 · Siapkan agent dan Editor</span>
+		<span class="font-semibold">0 · Siapkan agent desain</span>
 		<span class="text-sm">{agentReady === null ? 'Memeriksa…' : agentReady ? 'Siap' : 'Belum siap'}</span>
 	</a>
 

@@ -13,7 +13,7 @@ async function request<T>(path: string, token: string, body?: { agent: AgentId; 
 	const response = await fetch('/api/agent/' + path, { method: 'POST', headers, body: body && JSON.stringify(body) });
 	const payload = await response.json();
 	if (!response.ok) {
-		throw new AgentRequestError(response.status, payload.error ?? 'Siapkan kembali sambungan ke Editor Sibambo.');
+		throw new AgentRequestError(response.status, payload.error ?? 'Permintaan ke SILABS gagal.');
 	}
 	return payload as T;
 }
@@ -26,6 +26,6 @@ export function launchAgent(token: string, agent: AgentId, briefId: string) {
 	return request<{ launchedAt: string }>('launch', token, { agent, briefId });
 }
 
-export function prepareAgent(token: string, agent: AgentId, action: 'login' | 'start-editor') {
-	return request(action, token, action === 'login' ? { agent } : undefined);
+export function loginAgent(token: string, agent: AgentId) {
+	return request('login', token, { agent });
 }

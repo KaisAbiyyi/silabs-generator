@@ -1,20 +1,20 @@
 <script lang="ts">
 	// Studio: the house in 3D, and what the design agent is doing to it (plan D10-D12).
 	import { onMount } from 'svelte';
-	import { beforeNavigate, invalidateAll } from '$app/navigation';
+	import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
-	import { AGENT_LABELS, isAgentId } from '$lib/agents';
+	import { AGENT_LABELS, isAgentId, type AgentId } from '$lib/agents';
+	import { AgentRequestError, launchAgent } from '$lib/client/agent';
 	import { briefIdFromUrl } from '$lib/client/draft.svelte';
 	import FloorPlanPanel from '$lib/engine/agent/FloorPlanPanel.svelte';
 	import { browserDeps } from '$lib/studio/browser';
 	import { StudioController, type StudioState } from '$lib/studio/controller';
 	import { StudioLink, type ServerActivity } from '$lib/studio/link';
+	import LaunchNotice from '$lib/studio/LaunchNotice.svelte';
 	import StudioPanel from '$lib/studio/StudioPanel.svelte';
-	import type { Connection, StudioActivity } from '$lib/studio/types';
+	import type { Connection, LaunchState, StudioActivity } from '$lib/studio/types';
 
 	const briefId = $derived(briefIdFromUrl(page.url));
-	const launchParam = $derived(page.url.searchParams.get('launch'));
-	const agentName = $derived(isAgentId(launchParam) ? AGENT_LABELS[launchParam] : 'Agent desain');
 
 	let host: HTMLDivElement;
 	let fileInput: HTMLInputElement;
@@ -25,6 +25,11 @@
 	let serverActivity = $state.raw<ServerActivity[]>([]);
 	let showPlan = $state(false);
 	let showPanel = $state(false);
+	let chosen = $state<AgentId | null>(null);
+	let launch = $state.raw<LaunchState | null>(null);
+	/** The agent still to be started for this visit; not reactive, so it is taken exactly once. */
+	let pending: AgentId | null = null;
+	const agentName = $derived(chosen ? AGENT_LABELS[chosen] : 'Agent desain');
 
 	const ready = $derived(studio?.phase === 'ready');
 	const editable = $derived(ready && studio?.kind === 'authoring');
@@ -36,6 +41,8 @@
 
 	onMount(() => {
 		if (!briefId) return;
+		const wanted = page.url.searchParams.get('launch');
+		if (isAgentId(wanted)) pending = chosen = wanted;
 		const token = () => page.data.agentToken as string;
 		const current = new StudioController(browserDeps(host, briefId, token), (next) => (studio = next));
 		const tab = new StudioLink({
@@ -53,7 +60,40 @@
 		return () => { closed = true; controller = null; link = null; tab.dispose(); current.dispose(); };
 	});
 
+	// The agent starts only when this tab can answer it: a document it may edit, and connected.
+	$effect(() => {
+		if (!(connection === 'connected' && editable) || !pending) return;
+		const agent = pending;
+		pending = null;
+		void startAgent(agent);
+	});
+
+	async function startAgent(agent: AgentId) {
+		const id = briefId;
+		if (!id) return;
+		launch = { agent, phase: 'starting' };
+		try {
+			// Gone from the address before the request, so that a reload cannot start a second agent.
+			if (page.url.searchParams.has('launch')) {
+				const url = new URL(page.url);
+				url.searchParams.delete('launch');
+				await goto(url, { replaceState: true, keepFocus: true, noScroll: true });
+			}
+			await launchAgent(page.data.agentToken as string, agent, id);
+			launch = { agent, phase: 'started' };
+		} catch (cause) {
+			const status = cause instanceof AgentRequestError ? cause.status : 0;
+			// A restarted server has a new token; fetch it so that "Coba lagi" works.
+			if (status === 403) await invalidateAll();
+			const phase = status === 412 ? 'not-ready' : status === 501 ? 'unsupported' : 'failed';
+			launch = { agent, phase, message: cause instanceof Error ? cause.message : String(cause) };
+		}
+	}
+
 	beforeNavigate((navigation) => {
+		// Staying in the Studio of this brief (dropping ?launch) keeps the document.
+		const to = navigation.to?.url;
+		if (navigation.type !== 'leave' && to?.pathname === page.url.pathname && to.searchParams.get('brief') === briefId) return;
 		if (!studio?.unsaved) return;
 		// For a reload or a closed tab, cancel() makes the browser show its own warning.
 		if (navigation.type === 'leave' || !confirm('Model belum disimpan. Tetap tinggalkan halaman?')) navigation.cancel();
@@ -94,6 +134,9 @@
 		</div>
 	</header>
 
+	{#if launch && briefId}
+		<LaunchNotice {launch} {briefId} onRetry={() => startAgent(launch!.agent)} onClose={() => (launch = null)} />
+	{/if}
 	{#if studio?.error}<p class="studio-message studio-error" role="alert">{studio.error}</p>{/if}
 	{#if studio?.notice}<p class="studio-message" role="status">{studio.notice}</p>{/if}
 

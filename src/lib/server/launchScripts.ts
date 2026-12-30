@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { BRIEF_ID } from './storage';
 
-const MESSAGE = "Baca brief SILABS dengan read_brief('narrative'), lalu ikuti read_guide('design-process') sampai rumahnya selesai di Editor Sibambo.";
+// The server is named so the agent does not reach for another MCP server it may know.
+const MESSAGE = "Pakai MCP server silabs. Baca brief SILABS dengan read_brief('narrative'), lalu ikuti read_guide('design-process') sampai rumahnya selesai di Studio SILABS.";
 
 export class LaunchError extends Error {
 	constructor(public status: 400 | 422, message: string) { super(message); }
@@ -60,12 +61,6 @@ export function createLaunchScripts(root: string, deps: Dependencies = real) {
 			return writeScript('run-antigravity-' + briefId, [
 				'@echo off', 'chcp 65001 >nul', 'title SILABS - Antigravity',
 				'cd /d "' + safePath(playground) + '"', '"' + safePath(agyPath) + '" -i "' + MESSAGE + '"'
-			]);
-		},
-		startEditor(editorRoot: string) {
-			return writeScript('start-editor', [
-				'@echo off', 'title Sibambo Editor', 'cd /d "' + safePath(editorRoot) + '"',
-				'node tooling\\local-demo\\launch.mjs --brief-root "' + safePath(root) + '"'
 			]);
 		},
 		login(claudePath: string) {

@@ -3,7 +3,7 @@ import { briefRoot } from '$lib/server/paths';
 import { isLoopbackRequest } from '$lib/server/studio/access';
 import { announce, studio } from '$lib/server/studio/state';
 
-// Resolve the brief root once at start; a C: root in strict mode throws and stops the server (plan D10).
+// Resolve the brief root once at start.
 export const init: ServerInit = async () => {
 	const root = briefRoot();
 	console.log(`[silabs-generator] brief root: ${root}`);

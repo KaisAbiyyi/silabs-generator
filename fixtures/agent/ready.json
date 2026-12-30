@@ -2,7 +2,6 @@
 	"agent": "claude-code",
 	"cli": { "ok": true, "version": "CLI (fixture)", "path": "D:\\tools\\agent.exe" },
 	"login": "ok",
-	"stack": true,
 	"linked": true,
 	"ready": true
 }

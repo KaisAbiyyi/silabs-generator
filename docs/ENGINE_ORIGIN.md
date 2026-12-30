@@ -12,7 +12,10 @@ Kodenya **disalin**, bukan dirancang ulang. Keduanya berlisensi GPL-3.0-only (li
 
 Yang berubah pada file yang disalin: hanya path import (`@sibambo/*` dan `$lib/*` menjadi path relatif).
 Validator `*.validator.generated.js` dibuat ulang dengan `bun run validators`; isinya sama, hanya baris
-header yang menunjuk path baru.
+header yang menunjuk path baru. Selain itu, teks `nextAction` untuk `EDITOR_OFFLINE` dan
+`SERVICE_OFFLINE` di `arch/errors.ts` serta kalimat di guide yang menyuruh menyalakan Editor/launcher
+ditulis ulang untuk Studio SILABS. Intent test Python Builder (relay, brief reader, recorder, local
+calls, protokol) diporting ke `unit/studio/` dan `tests/agent.spec.ts`.
 
 ## Yang sengaja tidak dibawa
 
