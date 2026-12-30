@@ -95,9 +95,19 @@ describe('T9 token, origin, active brief and readiness gates', () => {
 
 	test('localhost is allowed and fresh=1 refreshes status', async () => {
 		const { api, status, probes } = mock();
-		const result = await api('status', request('status?fresh=1', { 'x-silabs-token': token, origin: 'http://localhost:5176' }));
+		// A browser that opened localhost sends it as the Host too.
+		const result = await api('status', request('status?fresh=1', { 'x-silabs-token': token, host: 'localhost:5176', origin: 'http://localhost:5176' }));
 		expect(await result.json()).toEqual(status);
 		expect(probes).toEqual([true]);
+	});
+
+	test('another port that SILABS runs on is accepted; a foreign Host name is not', async () => {
+		const { api, probes } = mock();
+		const other = await api('status', request('status', { 'x-silabs-token': token, host: '127.0.0.1:6000', origin: 'http://127.0.0.1:6000' }));
+		expect(other.status).toBe(200);
+		const rebound = await api('status', request('status', { 'x-silabs-token': token, host: 'evil.example:5176', origin: 'http://evil.example:5176' }));
+		expect(rebound.status).toBe(403);
+		expect(probes).toHaveLength(1);
 	});
 });
 

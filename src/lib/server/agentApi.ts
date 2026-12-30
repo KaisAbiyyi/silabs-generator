@@ -3,11 +3,11 @@ import { json } from '@sveltejs/kit';
 import { AGENT_LABELS, DEFAULT_AGENT, isAgentId, type AgentId } from '../agents';
 import { agent, agentPaths, agentSupportsConsole } from './agent';
 import { createLaunchScripts, LaunchError } from './launchScripts';
+import { isSameOrigin, sameSecret } from './studio/access';
 import { briefRoot } from './paths';
 import { activeId, BRIEF_ID } from './storage';
 
 export const agentToken = randomBytes(16).toString('hex');
-const origins = new Set(['http://127.0.0.1:5176', 'http://localhost:5176']);
 const unavailable = 'Pembukaan terminal otomatis hanya tersedia di Windows. Gunakan pilihan Pakai agent lain.';
 type Action = 'status' | 'login' | 'start-editor' | 'launch';
 
@@ -27,8 +27,8 @@ function problem(message: string, status: number) {
 
 export function createAgentApi(options: ApiOptions) {
 	return async (action: Action, request: Request) => {
-		if (request.method !== 'POST' || request.headers.get('x-silabs-token') !== options.token ||
-			!origins.has(request.headers.get('origin') ?? '')) return problem('Akses ditolak.', 403);
+		if (request.method !== 'POST' || !sameSecret(request.headers.get('x-silabs-token'), options.token) ||
+			!isSameOrigin(request)) return problem('Akses ditolak.', 403);
 
 		// start-editor does not depend on an agent; every other action takes one of the fixed ids.
 		const body = action === 'start-editor' ? null : await request.json().catch(() => null);
