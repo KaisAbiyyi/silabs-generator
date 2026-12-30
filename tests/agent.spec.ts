@@ -1,17 +1,15 @@
 // The whole chain without an LLM: the official MCP client starts the real stdio server from the
-// registration SILABS writes, which talks to the running server, which talks to the Studio tab.
+// registration the running server writes at launch, which talks to that server, which talks to the
+// Studio tab. Only the agent CLI itself is faked.
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { getDefaultEnvironment, StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 
-import { registerAgent } from '../src/lib/server/studio/register';
 import { BRIEF_ROOT, gotoReady } from './helpers';
 
 const DATA_ROOT = path.join(process.cwd(), '.e2e-data');
-const RUN_FILE = path.join(DATA_ROOT, 'run', 'server.json');
 const PLAYGROUND = path.join(DATA_ROOT, 'playground');
 const BRIEF_ID = 'b-20261230-130000-b001';
 const NARRATIVE = '# Brief desain\n\nRumah kecil dua kamar.\n';
@@ -34,8 +32,17 @@ function makeBrief() {
 	return { model: path.join(dir, 'model.bomc') };
 }
 
+/** What "Mulai desain" asks of the server: it registers the MCP server and opens a (faked) terminal. */
+async function launch(request: APIRequestContext, baseURL: string) {
+	const token = /agentToken:"([0-9a-f]{32})"/.exec(await (await request.get('/')).text())![1];
+	const response = await request.post('/api/agent/launch', {
+		data: { agent: 'claude-code', briefId: BRIEF_ID }, headers: { 'x-silabs-token': token, origin: baseURL }
+	});
+	expect(response.status()).toBe(202);
+}
+
+/** An MCP client set up from the registration, as Claude Code would be. */
 async function startAgent(env: Record<string, string> = {}) {
-	registerAgent('claude-code', { playground: PLAYGROUND, runFile: RUN_FILE, script: path.join(process.cwd(), 'scripts', 'silabs-mcp.mjs'), execPath: process.execPath, home: os.homedir() });
 	const config = JSON.parse(fs.readFileSync(path.join(PLAYGROUND, '.mcp.json'), 'utf8')).mcpServers.silabs;
 	const client = new Client({ name: 'silabs-e2e', version: '1.0.0' });
 	await client.connect(new StdioClientTransport({ command: config.command, args: config.args, cwd: PLAYGROUND, env: { ...getDefaultEnvironment(), ...config.env, ...env } }));
@@ -74,11 +81,12 @@ function colours(page: Page, base64: string) {
 	}, base64);
 }
 
-test('an agent builds a house through MCP, and it is saved and reloaded in Studio', async ({ page }) => {
+test('an agent builds a house through MCP, and it is saved and reloaded in Studio', async ({ page, request, baseURL }) => {
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));
 	const brief = makeBrief();
 	await gotoReady(page, '/');
+	await launch(request, baseURL!);
 	const { client, call } = await startAgent();
 	try {
 		expect((await client.listTools()).tools.map((tool) => tool.name).sort()).toEqual(TOOLS);
@@ -156,9 +164,10 @@ test('an agent builds a house through MCP, and it is saved and reloaded in Studi
 	}
 });
 
-test('the newest tab takes the agent over, the first can take it back, and strangers are refused', async ({ page, context, request }) => {
+test('the newest tab takes the agent over, the first can take it back, and strangers are refused', async ({ page, context, request, baseURL }) => {
 	makeBrief();
 	fs.rmSync(path.join(BRIEF_ROOT, BRIEF_ID, 'model.bomc'), { force: true });
+	await launch(request, baseURL!);
 	const { client, call } = await startAgent();
 	try {
 		await openStudio(page);

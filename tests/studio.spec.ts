@@ -79,3 +79,15 @@ test('the model endpoint refuses other pages', async ({ request }) => {
 	expect((await request.get(url)).status()).toBe(403);
 	expect((await request.put(url, { data: Buffer.from('x'), headers: { 'x-silabs-token': 'wrong' } })).status()).toBe(403);
 });
+
+test('a model larger than a default server body limit can be saved', async ({ request, baseURL }) => {
+	const brief = newBrief('a004');
+	const token = /agentToken:"([0-9a-f]{32})"/.exec(await (await request.get('/')).text())![1];
+	const header = fs.readFileSync(golden).subarray(0, 32);
+	const bytes = Buffer.concat([header, Buffer.alloc(5 * 1024 * 1024)]);
+	const response = await request.put(`/api/brief/${brief.id}/model`, {
+		data: bytes, headers: { 'x-silabs-token': token, origin: baseURL!, 'content-type': 'application/octet-stream' }
+	});
+	expect(response.status()).toBe(200);
+	expect(fs.statSync(brief.model).size).toBe(bytes.length);
+});
