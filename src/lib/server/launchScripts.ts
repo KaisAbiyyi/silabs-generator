@@ -55,6 +55,13 @@ export function createLaunchScripts(root: string, deps: Dependencies = real) {
 				'cd /d "' + safePath(playground) + '"', '"' + safePath(claudePath) + '" "' + MESSAGE + '"'
 			]);
 		},
+		runAntigravity(briefId: string, playground: string, agyPath: string) {
+			if (!BRIEF_ID.test(briefId)) throw new LaunchError(400, 'Brief tidak valid.');
+			return writeScript('run-antigravity-' + briefId, [
+				'@echo off', 'chcp 65001 >nul', 'title SILABS - Antigravity',
+				'cd /d "' + safePath(playground) + '"', '"' + safePath(agyPath) + '" -i "' + MESSAGE + '"'
+			]);
+		},
 		startEditor(editorRoot: string) {
 			return writeScript('start-editor', [
 				'@echo off', 'title Sibambo Editor', 'cd /d "' + safePath(editorRoot) + '"',
@@ -64,6 +71,11 @@ export function createLaunchScripts(root: string, deps: Dependencies = real) {
 		login(claudePath: string) {
 			return writeScript('login', [
 				'@echo off', 'title Login Claude Code', '"' + safePath(claudePath) + '" auth login', 'pause'
+			]);
+		},
+		loginAntigravity(agyPath: string) {
+			return writeScript('login-antigravity', [
+				'@echo off', 'title Login Antigravity', '"' + safePath(agyPath) + '" login', 'pause'
 			]);
 		}
 	};

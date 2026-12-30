@@ -1,5 +1,6 @@
 {
-	"claude": { "ok": true, "version": "Claude Code (fixture)", "path": "D:\\tools\\claude.exe" },
+	"agent": "claude-code",
+	"cli": { "ok": true, "version": "CLI (fixture)", "path": "D:\\tools\\agent.exe" },
 	"login": "no",
 	"stack": false,
 	"linked": false,

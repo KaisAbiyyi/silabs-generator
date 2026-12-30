@@ -1,47 +1,76 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { onMount } from 'svelte';
+	import { untrack } from 'svelte';
+	import { AGENT_IDS, AGENT_INSTALL_URLS, AGENT_LABELS, DEFAULT_AGENT, isAgentId, type AgentId } from '$lib/agents';
 	import { getAgentStatus, launchAgent, prepareAgent, AgentRequestError, type AgentStatus } from '$lib/client/agent';
 	import AgentFallback from '$lib/client/AgentFallback.svelte';
 	import AgentLaunched from '$lib/client/AgentLaunched.svelte';
 	import { briefIdFromUrl } from '$lib/client/draft.svelte';
 
 	const briefId = $derived(page.url.searchParams.get('next') === 'launch' ? briefIdFromUrl(page.url) : null);
+	const agent = $derived.by(() => {
+		const value = page.url.searchParams.get('agent');
+		return isAgentId(value) ? value : DEFAULT_AGENT;
+	});
+	const label = $derived(AGENT_LABELS[agent]);
+	const installUrl = $derived(AGENT_INSTALL_URLS[agent]);
 	let status = $state<AgentStatus | null>(null);
-	let busy = $state(false);
-	let launched = $state(false);
+	let checking = $state(false);
+	let acting = $state(false);
+	let launched = $state<AgentId | null>(null);
 	let error = $state('');
+	const busy = $derived(checking || acting);
+	// Only the newest status request may write, so a slow answer for the other agent is dropped.
+	let latest = 0;
 
-	onMount(() => { void refresh(); });
+	$effect(() => {
+		agent;
+		untrack(() => {
+			status = null;
+			void refresh();
+		});
+	});
 
 	async function refresh(fresh = false) {
-		busy = true;
+		const ticket = ++latest;
+		checking = true;
 		error = '';
-		try { status = await getAgentStatus(page.data.agentToken, fresh); }
-		catch (e) { error = String(e); }
-		finally { busy = false; }
+		try {
+			const result = await getAgentStatus(page.data.agentToken, agent, fresh);
+			if (ticket === latest) status = result;
+		}
+		catch (e) { if (ticket === latest) error = String(e); }
+		finally { if (ticket === latest) checking = false; }
+	}
+
+	function select(id: AgentId) {
+		const url = new URL(page.url);
+		url.searchParams.set('agent', id);
+		void goto(url, { replaceState: true, keepFocus: true, noScroll: true });
 	}
 
 	async function prepare(action: 'login' | 'start-editor') {
-		busy = true;
+		acting = true;
 		error = '';
-		try { await prepareAgent(page.data.agentToken, action); }
+		try { await prepareAgent(page.data.agentToken, agent, action); }
 		catch (e) { error = String(e); }
-		finally { busy = false; }
+		finally { acting = false; }
 	}
 
 	async function launch() {
 		if (!briefId) return;
-		busy = true;
+		const chosen = agent;
+		acting = true;
 		error = '';
 		try {
-			await launchAgent(page.data.agentToken, briefId);
-			launched = true;
+			await launchAgent(page.data.agentToken, chosen, briefId);
+			launched = chosen;
 		} catch (e) {
 			if (e instanceof AgentRequestError && e.status === 412) await refresh(true);
 			else error = String(e);
 		} finally {
-			busy = false;
+			acting = false;
 		}
 	}
 </script>
@@ -49,29 +78,41 @@
 <svelte:head><title>Siapkan · SILABS</title></svelte:head>
 
 <section class="mx-auto max-w-[640px] space-y-6">
-	<h1 class="text-2xl font-bold">Siapkan Claude Code dan Editor</h1>
+	<h1 class="text-2xl font-bold">Siapkan {label} dan Editor</h1>
+
+	{#if !launched}
+		<fieldset class="flex flex-wrap gap-2" disabled={acting}>
+			<legend class="mb-2 text-sm font-medium">Agent desain</legend>
+			{#each AGENT_IDS as id}
+				<label class="choice tap flex cursor-pointer items-center px-4 py-1 text-sm">
+					<input class="sr-only-input" type="radio" name="agent" value={id} checked={agent === id} onchange={() => select(id)} />
+					{AGENT_LABELS[id]}
+				</label>
+			{/each}
+		</fieldset>
+	{/if}
 
 	{#if launched}
-		<AgentLaunched />
-	{:else if status}
+		<AgentLaunched agent={launched} />
+	{:else if status && status.agent === agent}
 		<ul class="card space-y-4 p-5">
 			<li>
-				<h2 class="font-semibold">Claude Code</h2>
-				{#if status.claude.ok}
-					<p>{status.claude.version}</p>
+				<h2 class="font-semibold">{label}</h2>
+				{#if status.cli.ok}
+					<p>{status.cli.version}</p>
 				{:else}
-					<p class="text-[var(--color-error)]">Pasang Claude Code (lihat <a class="underline" href="https://claude.com/claude-code">claude.com/claude-code</a>), lalu tekan Periksa lagi</p>
+					<p class="text-[var(--color-error)]">Pasang {label} (lihat <a class="underline" href={installUrl}>{installUrl.replace('https://', '')}</a>), lalu tekan Periksa lagi</p>
 				{/if}
 			</li>
 			<li>
-				<h2 class="font-semibold">Login Claude Code</h2>
+				<h2 class="font-semibold">Login {label}</h2>
 				{#if status.login === 'ok'}
 					<p>Sudah login</p>
 				{:else if status.login === 'unknown'}
 					<p class="text-[var(--color-warning)]">Belum bisa dicek, akan diminta login saat mulai</p>
 				{:else}
 					<p class="text-[var(--color-error)]">Belum login</p>
-					<button class="btn btn-ghost" type="button" disabled={busy || !status.claude.ok} onclick={() => prepare('login')}>Login</button>
+					<button class="btn btn-ghost" type="button" disabled={busy || !status.cli.ok} onclick={() => prepare('login')}>Login</button>
 				{/if}
 			</li>
 			<li>
@@ -102,7 +143,7 @@
 	{#if !launched}
 		<div class="flex flex-wrap gap-2">
 			<button class="btn btn-ghost" type="button" disabled={busy} onclick={() => refresh(true)}>Periksa lagi</button>
-			{#if status?.ready && briefId}
+			{#if status?.ready && status.agent === agent && briefId}
 				<button class="btn btn-primary" type="button" disabled={busy} onclick={launch}>Mulai desain sekarang</button>
 			{/if}
 		</div>

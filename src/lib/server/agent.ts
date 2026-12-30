@@ -2,17 +2,25 @@ import { execFile, spawn, type SpawnOptions } from 'node:child_process';
 import fs from 'node:fs';
 import { connect } from 'node:net';
 import path from 'node:path';
+import type { AgentId } from '../agents';
 import readyFixture from '../../../fixtures/agent/ready.json';
 import { LaunchError, safePath } from './launchScripts';
 import { briefRoot, C_DRIVE_MESSAGE, repoRoot, type RootOptions } from './paths';
 
 export interface AgentStatus {
-	claude: { ok: boolean; version: string | null; path: string | null };
+	agent: AgentId;
+	cli: { ok: boolean; version: string | null; path: string | null };
 	login: 'ok' | 'no' | 'unknown';
 	stack: boolean;
 	linked: boolean;
 	ready: boolean;
 }
+
+// Fixed per-agent probes; the client only ever picks one of these keys.
+const PROBES: Record<AgentId, { command: string; loginArgs: string[]; mcpFile: string[] }> = {
+	'claude-code': { command: 'claude', loginArgs: ['auth', 'status'], mcpFile: ['.mcp.json'] },
+	antigravity: { command: 'agy', loginArgs: ['login', '--status'], mcpFile: ['.agents', 'mcp_config.json'] }
+};
 
 interface CommandResult {
 	status: number | null;
@@ -89,30 +97,30 @@ interface AgentOptions {
 	win: boolean;
 	playground: () => string;
 	briefRoot: () => string;
-	fixtureStatus?: () => AgentStatus;
+	fixtureStatus?: (agentId: AgentId) => AgentStatus;
 }
 
 export function createAgent({ deps, win, playground, briefRoot, fixtureStatus }: AgentOptions) {
 	const paths = win ? path.win32 : path.posix;
-	let cached: { until: number; result: Promise<AgentStatus> } | undefined;
+	const cache = new Map<AgentId, { until: number; result: Promise<AgentStatus> }>();
 
-	async function resolveClaude(): Promise<string | null> {
-		const result = await deps.run(win ? 'where.exe' : 'which', ['claude'], { encoding: 'utf8', timeout: 5000 });
+	async function resolveCli(command: string): Promise<string | null> {
+		const result = await deps.run(win ? 'where.exe' : 'which', [command], { encoding: 'utf8', timeout: 5000 });
 		const lines = result.status === 0 ? (result.stdout ?? '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean) : [];
 		return (win && lines.find((line) => /\.(exe|cmd)$/i.test(line))) || lines[0] || null;
 	}
 
-	async function claudeVersion(file: string): Promise<string | null> {
-		const result = await claudeCommand(file, ['--version']);
+	async function cliVersion(file: string): Promise<string | null> {
+		const result = await cliCommand(file, ['--version']);
 		return result.status === 0 ? (result.stdout ?? '').trim().split(/\r?\n/, 1)[0] : null;
 	}
 
-	async function claudeLoggedIn(file: string): Promise<AgentStatus['login']> {
-		const result = await claudeCommand(file, ['auth', 'status']);
+	async function loggedIn(file: string, args: string[]): Promise<AgentStatus['login']> {
+		const result = await cliCommand(file, args);
 		return result.status === 0 ? 'ok' : 'no';
 	}
 
-	function claudeCommand(file: string, args: string[]) {
+	function cliCommand(file: string, args: string[]) {
 		return deps.run(file, args, { encoding: 'utf8', timeout: 10000, shell: /\.cmd$/i.test(file) });
 	}
 
@@ -121,9 +129,9 @@ export function createAgent({ deps, win, playground, briefRoot, fixtureStatus }:
 		return ports.every(Boolean);
 	}
 
-	function mcpLinked(): boolean {
+	function mcpLinked(mcpFile: string[]): boolean {
 		try {
-			const config = JSON.parse(deps.readFile(paths.join(playground(), '.mcp.json')));
+			const config = JSON.parse(deps.readFile(paths.join(playground(), ...mcpFile)));
 			const linked = config?.mcpServers?.sibambo?.env?.SIBAMBO_BRIEF_ROOT;
 			if (typeof linked !== 'string' || !linked) return false;
 			const normalize = (folder: string) => win ? paths.resolve(folder).toLowerCase() : paths.resolve(folder);
@@ -133,25 +141,27 @@ export function createAgent({ deps, win, playground, briefRoot, fixtureStatus }:
 		}
 	}
 
-	async function probe(): Promise<AgentStatus> {
-		if (fixtureStatus) return fixtureStatus();
+	async function probe(agentId: AgentId): Promise<AgentStatus> {
+		if (fixtureStatus) return fixtureStatus(agentId);
+		const { command, loginArgs, mcpFile } = PROBES[agentId];
 		const stackCheck = stackUp();
-		const file = await resolveClaude();
-		const version = file ? await claudeVersion(file) : null;
-		const claude = { ok: version !== null, version, path: file };
-		const login = claude.ok && file ? await claudeLoggedIn(file) : 'no';
-		const linked = mcpLinked();
+		const file = await resolveCli(command);
+		const version = file ? await cliVersion(file) : null;
+		const cli = { ok: version !== null, version, path: file };
+		const login = cli.ok && file ? await loggedIn(file, loginArgs) : 'no';
+		const linked = mcpLinked(mcpFile);
 		const stack = await stackCheck;
-		return { claude, login, stack, linked, ready: claude.ok && login !== 'no' && stack && linked };
+		return { agent: agentId, cli, login, stack, linked, ready: cli.ok && login !== 'no' && stack && linked };
 	}
 
-	function status(fresh = false): Promise<AgentStatus> {
+	function status(agentId: AgentId, fresh = false): Promise<AgentStatus> {
+		const cached = cache.get(agentId);
 		if (!fresh && cached && cached.until > Date.now()) return cached.result;
-		const entry = { until: Infinity, result: probe() };
-		cached = entry;
+		const entry = { until: Infinity, result: probe(agentId) };
+		cache.set(agentId, entry);
 		void entry.result.then(
 			() => { entry.until = Date.now() + 10_000; },
-			() => { if (cached === entry) cached = undefined; }
+			() => { if (cache.get(agentId) === entry) cache.delete(agentId); }
 		);
 		return entry.result;
 	}
@@ -175,10 +185,12 @@ export const agent = createAgent({
 	win: process.platform === 'win32',
 	playground: () => resolveAgentPaths().playground,
 	briefRoot,
-	fixtureStatus: fake ? () => fs.existsSync(fakeFile('fake-status.json'))
-		? JSON.parse(real.readFile(fakeFile('fake-status.json'))) as AgentStatus
-		: fixture
-		: undefined
+	fixtureStatus: fake ? (agentId) => ({
+		...(fs.existsSync(fakeFile('fake-status.json'))
+			? JSON.parse(real.readFile(fakeFile('fake-status.json'))) as AgentStatus
+			: fixture),
+		agent: agentId
+	}) : undefined
 });
 
 export const agentSupportsConsole = process.platform === 'win32' || fake;
